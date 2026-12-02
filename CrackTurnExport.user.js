@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 · 턴 체크 로그 저장
 // @namespace    chirona.crack.turn-export
-// @version      1.9.2
+// @version      1.9.3
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @description  방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -17,7 +17,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.9.2';
+  const EXPORTER = 'crack-turn-export 1.9.3';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 상태줄을 칸 단위로 읽는다. 일반 문장 속 숫자와 코드 예시는 턴으로 세지 않는다.
@@ -614,7 +614,10 @@
         chunks.push('</' + tag + '>');
         continue;
       }
-      paragraph.push(line);
+      // 닫는 별표가 빠진 통짜 지문·강조(`*그는 …`, `**…`)는 MD와 같은 규칙으로 닫는다.
+      // 그대로 두면 inlineHtml 이 짝을 못 찾아 별표가 글자로 찍힌다. 글리프는 원문 그대로 둔다.
+      const open = /^(\*\*|\*)(?![\s*])([^*\r\n]+?)\s*$/.exec(line);
+      paragraph.push(open ? open[1] + open[2] + open[1] : line);
     }
     flush();
     return chunks.join('\n');

@@ -150,6 +150,17 @@ async function test() {
   assert.match(api.readerHtml([row('안녕하세요.', '유저')], '제목'), /<h2 class="speaker">유저<\/h2>/);
   assert.match(api.readerHtml([{ ...row('외전 본문.'), hudLabel: 'T-IF+4' }], '제목'), /<h2 class="speaker">T-IF\+4<\/h2>/);
   assert.match(api.serialize([row('한 줄.')], 'txt', '테스트', null), /^\[AI\]\n한 줄\.\n$/);
+  const unclosed = api.readerHtml([row('*그는 창가에 서 있었다.\n**굵게 시작만 했다\n베인 | "글리프는 원문대로."'),
+    row('*고개를 끄덕인다', '유저')], '제목');
+  assert.match(unclosed, /<em>그는 창가에 서 있었다\.<\/em>/);
+  assert.match(unclosed, /<strong>굵게 시작만 했다<\/strong>/);
+  assert.match(unclosed, /<em>고개를 끄덕인다<\/em>/);
+  assert.ok(!/>\*[^*<]/.test(unclosed), '별표가 글자로 남으면 안 된다');
+  assert.match(unclosed, /베인 \| &quot;글리프는 원문대로\.&quot;/);
+  const listAndInline = api.readerHtml([row('* 목록 항목\n\n*강조*된 말\n\n**포세이돈**: 저거 봐')], '제목');
+  assert.match(listAndInline, /<li>목록 항목<\/li>/);
+  assert.match(listAndInline, /<em>강조<\/em>된 말/);
+  assert.match(listAndInline, /<strong>포세이돈<\/strong>: 저거 봐/);
 
   const list = [{ id: 'first', groupId: 'room-group', body: hidden + '\n\n보이는 글. ![](https://example.com/a.png)' }];
   assert.equal(api.findStart(list, { groupId: 'room-group', body: '보이는 글.' }), 0);
