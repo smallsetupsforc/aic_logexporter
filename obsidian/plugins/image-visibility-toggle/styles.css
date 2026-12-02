@@ -1,0 +1,46 @@
+/* Scope: Markdown note bodies only. Never modify the source text. */
+.ivt-images-hidden .markdown-preview-view img,
+.ivt-images-hidden .markdown-preview-view .image-embed,
+.ivt-images-hidden .markdown-source-view .cm-content img,
+.ivt-images-hidden .markdown-source-view .cm-content .image-embed {
+  display: none !important;
+}
+
+/* Collapse image-only containers, leaving text and other media alone. */
+.ivt-images-hidden .markdown-preview-view p:has(> img):not(:has(> :not(img))):not(:has(> a)),
+.ivt-images-hidden .markdown-source-view .cm-content .cm-embed-block:has(.image-embed):not(:has(.markdown-embed)) {
+  min-height: 0;
+}
+
+.ivt-toggle-button.ivt-off {
+  color: var(--text-accent);
+}
+
+/* Also hide image-link labels in Reading view and their raw Markdown in editors. */
+.ivt-images-hidden .markdown-preview-view a.ivt-image-link,
+.ivt-images-hidden .markdown-preview-view a:has(img),
+.ivt-images-hidden .markdown-source-view .cm-content .ivt-image-source {
+  display: none !important;
+}
+
+/* Reading view variants and unlinked plain-text image destinations. */
+.ivt-images-hidden :is(.markdown-preview-view, .markdown-reading-view, .markdown-rendered) :is(img, .image-embed, .ivt-image-link, .ivt-image-text),
+.ivt-images-hidden :is(.markdown-preview-view, .markdown-reading-view, .markdown-rendered) a:has(img, .image-embed) {
+  display: none !important;
+}
+
+/* Width limit is relative to the note content, not the image's source pixels.
+   Apply the percentage only once: internal embed wrapper OR standalone img.
+   Do not override display, margins, alignment, or the parent layout. */
+.ivt-images-scaled :is(.markdown-preview-view, .markdown-reading-view, .markdown-source-view .cm-content) .image-embed {
+  max-width: var(--ivt-image-width, 100%) !important;
+}
+.ivt-images-scaled :is(.markdown-preview-view, .markdown-reading-view, .markdown-source-view .cm-content) img:not(.image-embed img) {
+  max-width: var(--ivt-image-width, 100%) !important;
+  height: auto !important;
+}
+.ivt-images-scaled :is(.markdown-preview-view, .markdown-reading-view, .markdown-source-view .cm-content) .image-embed img {
+  max-width: 100% !important;
+  height: auto !important;
+}
+.ivt-size-value { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,9 @@
+{
+  "id": "image-visibility-toggle",
+  "name": "Image Visibility Toggle",
+  "version": "1.2.2",
+  "minAppVersion": "1.5.0",
+  "description": "Toggle images and image links, and adjust image display width in Markdown notes without changing note contents.",
+  "author": "Chirona Tools",
+  "isDesktopOnly": false
+}
