@@ -6,9 +6,11 @@
 
 ## 설치
 
-1. 브라우저의 사용자 스크립트 관리자에서 [CrackTurnExport.user.js](./CrackTurnExport.user.js)를 추가합니다.
+1. [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js)를 열어 Tampermonkey에서 설치합니다.
 2. 크랙에 로그인하고 대화방을 열거나 새로고침합니다.
 3. 대화방에서 **턴 체크 로그 저장**을 엽니다.
+
+로컬 파일로 설치한 경우에도 위 링크로 한 번 설치하면 이후 업데이트를 확인할 수 있습니다. 새 버전을 배포할 때는 스크립트의 버전을 올리고 main에 푸시합니다.
 
 ## 사용
 
