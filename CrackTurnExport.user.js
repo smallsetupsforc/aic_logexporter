@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 · 턴 체크 로그 저장
 // @namespace    chirona.crack.turn-export
-// @version      1.9.3
+// @version      1.9.4
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @description  방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -17,7 +17,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.9.3';
+  const EXPORTER = 'crack-turn-export 1.9.4';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 상태줄을 칸 단위로 읽는다. 일반 문장 속 숫자와 코드 예시는 턴으로 세지 않는다.
@@ -695,10 +695,87 @@ ${transcript}
 `;
   }
 
+  // TXT = 몽몽업(먼백업 · 발췌 이미지 메이커) 원본 칸에 그대로 붙여넣는 글.
+  // 그 사이트는 줄 단위로 읽는다: 따옴표 안 = 대사, 밖 = 지문, `이름｜"대사"` = 화자.
+  // 단, 글 전체에 *별표 지문*이 세 군데만 있어도 '별표 = 지문, 나머지 = 대사'로 뒤집혀 읽어서
+  // 크랙의 맨글 지문이 통째로 대사 색이 된다. 그래서 별표를 걷어 따옴표 규칙 하나로 맞춘다.
+  //   [유저 · #3] 같은 머리줄, HUD 첫 줄, 코드펜스 줄, 인용 > 표시는 뺀다(사이트에선 글자로 찍힌다).
+  //   유저 메시지의 따옴표로 시작하는 줄에는 내 캐릭터명을 붙여 '나'의 대사로 읽히게 한다.
+  const SEP_CHARS = '|｜:：/／>›»▶▷►→~∥·•⋮–—Ιǀ│┃∣¦ㅣ\\-';
+  const MONG_NAME = new RegExp('^[^\\s"“”\'‘’「」『』(\\[<#*' + SEP_CHARS + '][^"“”\'‘’「『*' + SEP_CHARS + ']{0,13}$', 'u');
+  function speakerName(name) {
+    const text = String(name || '').replace(/\s+/g, ' ').trim();
+    return MONG_NAME.test(text) && text.split(' ').length <= 2 && !/[.,!?…"'“”‘’()[\]{}<>/\\~]|\d$/.test(text) ? text : '유저';
+  }
+  const STAR_SPAN = /(?<![*\\])\*(?![\s*])([^*\n]+?)(?<![\s*\\])\*(?!\*)/g;
+  const DIALOGUE_QUOTE = /["“”「」『』]/;
+  function plainStars(line, starStyle) {
+    // 닫는 별표가 빠진 통짜 지문은 별표만 뗀다
+    const open = /^(\s*)\*(?![\s*])([^*]+?)\s*$/.exec(line);
+    if (open) return open[1] + open[2];
+    if (!/(?<![*\\])\*(?!\*)/.test(line)) return line;
+    // 따옴표 없이 *지문* 대사 *지문* 으로 쓴 메시지: 별표 밖이 대사다. 줄이 별표 지문으로 시작할 때만 그렇게 본다.
+    const wrap = starStyle && /^\s*\*(?![\s*])[^*\n]+?(?<![\s*])\*(?!\*)/.test(line);
+    let out = '', at = 0;
+    const outside = text => {
+      if (!wrap || !/[\p{L}\p{N}]/u.test(text)) return text;
+      const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+      return m[1] + '"' + m[2] + '"' + m[3];
+    };
+    for (const hit of line.matchAll(STAR_SPAN)) {
+      out += outside(line.slice(at, hit.index)) + hit[1];
+      at = hit.index + hit[0].length;
+    }
+    return out + outside(line.slice(at));
+  }
+
+  function mongmongLines(body, user, userName, repair, matchHUD) {
+    let lines = body.replace(/\r\n?/g, '\n').split('\n');
+    const header = user ? null : readHeader(lines, matchHUD);
+    if (header) {
+      let next = header.end;
+      while (next < lines.length && (!lines[next].trim() || /^-{3,}$/.test(lines[next].trim()))) next++;
+      lines = lines.slice(0, header.index).concat(lines.slice(next));
+    }
+    // 닫힌 코드블록은 크랙에서 상태창·정보창이라 통째로 뺀다(`📍 장소: 카페`가 화자로 읽힌다).
+    // 안 닫힌 펜스는 출력이 끊긴 것이라 표시 줄만 떼고 글은 남긴다.
+    const kept = [];
+    for (let i = 0; i < lines.length; i++) {
+      const open = fenceMarker(lines[i]);
+      if (!open || open[2].includes('`')) { kept.push(lines[i]); continue; }
+      let close = i + 1;
+      while (close < lines.length && !(fenceMarker(lines[close]) && fenceEnds(fenceMarker(lines[close]), open[1]))) close++;
+      if (close < lines.length) i = close;
+    }
+    lines = kept;
+    const starStyle = !DIALOGUE_QUOTE.test(lines.join('\n'));
+    const out = [];
+    for (let line of lines) {
+      line =line.replace(/^(?:[ \t]{0,3}>[ \t]?)+/, '').replace(/[ \t]+$/, '');
+      const spoken = speakerLine(line, null);
+      if (spoken !== null) {
+        const closed = repair?.inline ? closeSpeech(spoken) : spoken;
+        const m = /^\*\*([^*\n]+)\*\*｜/.exec(closed);
+        out.push(m[1].trim() + '｜' + plainStars(closed.slice(m[0].length), false));
+        continue;
+      }
+      line = plainStars(line, starStyle);
+      if (user && /^\s*["“「『]/.test(line)) line = userName + '｜' + line.trimStart();
+      out.push(line);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+  }
+
+  function readerText(rows, matchHUD, repair = REPAIR_DEFAULTS, characterName = '') {
+    const userName = speakerName(characterName);
+    return rows.map(row => mongmongLines(row.body, row.role === '유저', userName, repair, matchHUD))
+      .filter(Boolean).join('\n\n') + '\n';
+  }
+
   function serialize(rows, format, title, matchHUD, stats, repair, characterName) {
     if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair);
     if (format === 'html') return readerHtml(rows, title, matchHUD, characterName);
-    return rows.map(r => '[' + label(r) + ']\n' + r.body).join('\n\n') + '\n';
+    return readerText(rows, matchHUD, repair, characterName);
   }
 
   // 저장 뒤 상태줄. 무엇이 정리됐는지 숫자로 보여야 조용히 틀어지는 일이 없다.
@@ -867,7 +944,7 @@ ${transcript}
   ui.querySelectorAll('input[name="format"]').forEach(input => {
     input.addEventListener('change', () => {
       const html = chosenFormat() === 'html';
-      $('#html-options').hidden = !html;
+      $('#html-options').hidden = chosenFormat() === 'md';
       if (cleaner.images === undefined) $('#clean-images').checked = !html;
     });
   });
@@ -1163,7 +1240,7 @@ ${transcript}
     syncRoom();
     if (busy || !room) return;
     const id = room, version = generation, anchor = start, endSelection = end, format = chosenFormat();
-    const characterName = format === 'html' ? $('#html-character').value : '';
+    const characterName = format === 'md' ? '' : $('#html-character').value;
     const cleaning = switches('clean', cleanerLabels);
     const repair = switches('repair', repairLabels);
     const template = normalizeHUD($('#hud').value);

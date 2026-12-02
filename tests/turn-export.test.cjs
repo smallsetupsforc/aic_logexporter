@@ -149,7 +149,30 @@ async function test() {
   assert.ok(!unsafeName.includes('<img src=x'));
   assert.match(api.readerHtml([row('안녕하세요.', '유저')], '제목'), /<h2 class="speaker">유저<\/h2>/);
   assert.match(api.readerHtml([{ ...row('외전 본문.'), hudLabel: 'T-IF+4' }], '제목'), /<h2 class="speaker">T-IF\+4<\/h2>/);
-  assert.match(api.serialize([row('한 줄.')], 'txt', '테스트', null), /^\[AI\]\n한 줄\.\n$/);
+  // TXT = 몽몽업 원본 칸에 붙여넣는 글: 머리줄·HUD·코드블록·인용 표시 없이, 별표 없이, 화자는 이름｜"대사"
+  assert.equal(api.serialize([row('한 줄.')], 'txt', '테스트', null), '한 줄.\n');
+  const txt = api.serialize([
+    row('*문을 열고 들어간다.*\n"안녕, 레비."\n*가방을 내려놓는다', '유저'),
+    row('[ T12 | ' + date + ' | 카페 ]\n---\n\n창밖으로 비가 내렸다. 레비는 *천천히* 고개를 들었다.\n\n' +
+      '**레비**｜"왔어?"\n베인 | "늦었네.\n\n' + fence + '\n📍 장소: 카페\n' + fence + '\n> 인용된 줄'),
+    row('*웃는다* 안녕? *손을 흔든다*', '유저'),
+    row('*바람이 분다.*\n*나뭇잎이 흩날린다.*\n하킴｜"가자."\n' + fence + '\n끊긴 정보창'),
+  ], 'txt', '제목', null, {}, allRepairs, '시온');
+  assert.equal(txt, [
+    '문을 열고 들어간다.\n시온｜"안녕, 레비."\n가방을 내려놓는다',
+    '창밖으로 비가 내렸다. 레비는 천천히 고개를 들었다.\n\n레비｜"왔어?"\n베인｜"늦었네."\n\n인용된 줄',
+    '웃는다 "안녕?" 손을 흔든다',
+    '바람이 분다.\n나뭇잎이 흩날린다.\n하킴｜"가자."\n끊긴 정보창',
+  ].join('\n\n') + '\n');
+  // 몽몽업은 *별표 지문*이 세 군데만 있어도 별표 밖을 대사로 뒤집어 읽는다 — 남기면 안 된다
+  assert.ok(!/(?<!\*)\*(?!\*)/.test(txt), '홑별표가 남으면 몽몽업이 지문을 대사로 읽는다');
+  assert.ok(!/^\[(?:AI|유저)/m.test(txt) && !txt.includes(fence) && !txt.includes('T12'));
+  // 이름 칸이 몽몽업 이름 규칙(14자·두 낱말·기호 없음)을 못 넘으면 유저로
+  for (const name of ['', '  ', '이름이 아주 아주 길어서 안 됨', '레비?', '하나 둘 셋', '아이7', '<b>'])
+    assert.match(api.serialize([row('"응."', '유저')], 'txt', '', null, {}, allRepairs, name), /^유저｜"응\."\n$/);
+  assert.match(api.serialize([row('"응."', '유저')], 'txt', '', null, {}, allRepairs, ' 은 유 '), /^은 유｜"응\."\n$/);
+  // 따옴표가 있는 메시지의 별표는 강조라 감싸지 않는다
+  assert.equal(api.serialize([row('그는 *정말로* 화났다. "왜?"')], 'txt', '', null), '그는 정말로 화났다. "왜?"\n');
   const unclosed = api.readerHtml([row('*그는 창가에 서 있었다.\n**굵게 시작만 했다\n베인 | "글리프는 원문대로."'),
     row('*고개를 끄덕인다', '유저')], '제목');
   assert.match(unclosed, /<em>그는 창가에 서 있었다\.<\/em>/);
@@ -265,6 +288,7 @@ async function test() {
   await api.run('from');
   assert.deepEqual(exported.at(-1).ids, ['turn7', 'last']);
   assert.match(exported.at(-1).title, /부터-.*까지$/);
+  assert.equal(exported.at(-1).characterName, '은유', 'TXT도 내 캐릭터명을 쓴다');
   await api.run('all');
   assert.deepEqual(exported.at(-1).ids, ['intro', 'request', 'turn7', 'last']);
   await api.run('turn');
