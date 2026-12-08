@@ -1,11 +1,25 @@
 // ==UserScript==
 // @name         크랙 · 턴 체크 로그 저장
+// @name:en      Crack · Turn log export
+// @name:ja      クラック · ターン指定ログ保存
+// @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.9.4
-// @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
-// @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
-// @description  방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
+// @version      1.11.0
+// @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
+// @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
+// @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
+// @description:en Save a whole Crack, Plaitoon, Teapot, Caveduck or Rofan AI chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
+// @description:ja クラック・Plaitoon・Teapot・Caveduck・ロファンAI のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
+// @description:zh-CN 将 Crack、Plaitoon、Teapot、Caveduck 或 Rofan AI 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
 // @match        https://crack.wrtn.ai/*
+// @match        https://www.plaitoon.com/*
+// @match        https://plaitoon.com/*
+// @match        https://teapotchat.com/*
+// @match        https://www.teapotchat.com/*
+// @match        https://caveduck.io/*
+// @match        https://www.caveduck.io/*
+// @match        https://rofan.ai/*
+// @match        https://www.rofan.ai/*
 // @grant        GM_xmlhttpRequest
 // @connect      crack-api.wrtn.ai
 // @run-at       document-idle
@@ -17,8 +31,301 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.9.4';
+  const EXPORTER = 'crack-turn-export 1.11.0';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
+
+  // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
+  // 파일 안 문장(유저 이름표, HTML 읽기 방식, 파일 이름의 구간 표기)도 여기서 고른다.
+  // MD 프론트매터 키와 로그 본문은 언어와 상관없이 그대로다 — 옵시디언 리더가 그 이름으로 읽는다.
+  const LANGS = ['ko', 'en', 'ja', 'zh'];
+  const LANG_NAMES = { ko: '한국어', en: 'English', ja: '日本語', zh: '中文' };
+  const I18N = {
+    ko: {
+      'app.name': '턴 체크 로그 저장', 'panel.aria': '크랙 로그 저장', 'panel.title': '로그 저장', 'close': '닫기',
+      'format.aria': '파일 형식', 'lang.aria': '언어', 'lang.auto': '자동',
+      'name.label': '내 캐릭터명', 'name.ph': '비워 두면 유저',
+      'all': '방 전체 저장', 'all.toEnd': '방 처음부터 체크한 곳까지 저장',
+      'from.title': '체크한 말풍선부터', 'from.aria': '체크한 말풍선부터 저장', 'save': '저장',
+      'end.title': '체크한 말풍선까지', 'end.clear': '해제', 'end.clear.aria': '종료점 체크 해제',
+      'hud.title': 'HUD 턴부터', 'hud.hint': '비워 두면 자동으로 찾아. 직접 지정하려면 턴 자리에 0 또는 {턴}을 넣어 줘.',
+      'hud.label': '양식', 'hud.ph': '자동 / T(0)', 'hud.aria': 'HUD 양식',
+      'turn.label': '턴', 'turn.aria': '턴 숫자', 'turn.save.aria': '이 HUD 턴부터 저장',
+      'search.summary': '목록에서 시작점 찾기', 'search.ph': '본문 또는 #83', 'search.aria': '메시지 검색', 'choices.aria': '시작 메시지',
+      'search.count': '{n}개 일치 · 최근 100개까지 표시',
+      'clean.summary': '내보내기 정리', 'clean.images': '이미지 마크다운·태그 제거', 'clean.ooc': 'OOC 제거',
+      'clean.urls': '단독 URL 줄 제거', 'clean.comments': 'HTML·마크다운 주석 제거',
+      'clean.context': '숨김 컨텍스트 블록 제거 (RP 매니저 등)', 'clean.blanks': '연속 빈 줄 정리',
+      'repair.summary': '출력이 끊긴 구간 복구', 'repair.join': '끊긴 이어쓰기 함께 저장', 'repair.images': '잘린 이미지 링크 복구',
+      'repair.fences': '열린 코드블록 닫기 (MD)', 'repair.inline': '열린 대사 따옴표·강조 닫기 (MD)',
+      'anchor.set': '시작 · {preview}', 'anchor.none': '시작할 말풍선에 체크해 줘.',
+      'end.set': '끝 · {preview}', 'end.none': '종료점 미선택 · 방 끝까지',
+      'mark.start': '여기서부터', 'mark.end': '여기까지', 'preview.fallback': '선택한 메시지',
+      'reading': '메시지 읽는 중…', 'readingN': '{n}개 읽는 중…',
+      'err.hudInput': 'HUD 양식에는 턴 자리의 0 또는 {턴}, 턴 숫자에는 0 이상의 정수를 적어 줘.',
+      'err.roomChanged': '방이 바뀌었어.',
+      'err.turnNotFound': '입력한 HUD 양식으로 {n}턴을 찾지 못했어.',
+      'err.turnDup': '같은 턴이 여러 개야. 목록에서 시작 메시지를 고른 뒤 체크부터 저장을 눌러 줘.',
+      'err.noLink': '말풍선과 원문을 하나로 연결할 수 없어. 목록에서 시작 메시지를 골라 줘.',
+      'err.empty': '정리 후 저장할 본문이 없어. 내보내기 정리 옵션을 확인해 줘.',
+      'err.login': '크랙 로그인 후 다시 열어 줘.',
+      'err.status': '크랙 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.format': '메시지 응답 형식을 확인할 수 없어.',
+      'err.network': '메시지를 불러오지 못했어. 연결을 확인해 줘.',
+      'err.timeout': '크랙 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'err.partial': '{n}개 읽은 뒤 중단 · {msg}',
+      'err.noId': '식별자가 없는 메시지가 있어 저장을 중단했어.',
+      'err.loop': '같은 페이지가 반복돼 저장을 중단했어.',
+      'err.noMessages': '이 방에 저장할 메시지가 없어.',
+      'err.endLink': '종료 말풍선과 원문을 연결할 수 없어. 여기까지 체크를 다시 해 줘.',
+      'err.endBefore': '종료 말풍선이 시작 말풍선보다 앞에 있어. 체크 순서를 확인해 줘.',
+      'panel.aria.plaitoon': '플레이툰 로그 저장', 'title.plaitoon': '플레이툰',
+      'err.p.status': '플레이툰 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.p.format': '플레이툰 대화 응답을 읽지 못했어. 로그인 상태를 확인하고 새로고침해 줘.',
+      'err.p.action': '플레이툰 화면에서 대화 불러오기 기능을 찾지 못했어. 새로고침한 뒤 다시 시도해 줘.',
+      'err.p.timeout': '플레이툰 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'panel.aria.teapot': '티팟 로그 저장', 'title.teapot': '티팟',
+      'err.t.login': '티팟 로그인 정보를 찾지 못했어. 로그인한 뒤 새로고침해 줘.',
+      'err.t.expired': '티팟 로그인이 만료됐어. 새로고침한 뒤 다시 시도해 줘.',
+      'err.t.status': '티팟 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.t.format': '티팟 대화 응답을 읽지 못했어.',
+      'err.t.timeout': '티팟 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'panel.aria.caveduck': '케이브덕 로그 저장', 'title.caveduck': '케이브덕',
+      'err.c.login': '케이브덕 로그인 후 새로고침해 줘.',
+      'err.c.status': '케이브덕 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.c.format': '케이브덕 대화 응답을 읽지 못했어.',
+      'err.c.timeout': '케이브덕 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'panel.aria.rofan': '로판AI 로그 저장', 'title.rofan': '로판AI',
+      'err.r.login': '로판AI 로그인 후 새로고침해 줘.',
+      'err.r.status': '로판AI 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.r.format': '로판AI 대화 응답을 읽지 못했어.',
+      'err.r.timeout': '로판AI 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
+      'role.user': '유저', 'title.fallback': '크랙',
+      'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
+      'sum.saved': '{n}개 메시지 저장', 'sum.lines': '대사 {n}줄 ({parts})', 'sum.switch': '글리프 전환 {n}회',
+      'sum.repair': '복구 {parts}', 'sum.join': '이어쓰기 {n}', 'sum.fences': '코드블록 {n}',
+      'sum.inline': '대사·강조 {n}', 'sum.images': '이미지 링크 {n}',
+      'glyph.fullwidth': '전각', 'glyph.ascii': '반각', 'glyph.boxdraw': '박스', 'glyph.wavy': '물결',
+      'glyph.iota': '이오타', 'glyph.hangul': '한글 ㅣ'
+    },
+    en: {
+      'app.name': 'Turn log export', 'panel.aria': 'Crack log export', 'panel.title': 'Save log', 'close': 'Close',
+      'format.aria': 'File format', 'lang.aria': 'Language', 'lang.auto': 'Auto',
+      'name.label': 'My character', 'name.ph': 'Blank = User',
+      'all': 'Save whole chat', 'all.toEnd': 'Save from the start to the checked message',
+      'from.title': 'From checked message', 'from.aria': 'Save from the checked message', 'save': 'Save',
+      'end.title': 'To checked message', 'end.clear': 'Clear', 'end.clear.aria': 'Clear the end point',
+      'hud.title': 'From HUD turn', 'hud.hint': 'Leave blank to detect it automatically. To set it yourself, put 0 or {turn} where the turn number goes.',
+      'hud.label': 'Format', 'hud.ph': 'Auto / T(0)', 'hud.aria': 'HUD format',
+      'turn.label': 'Turn', 'turn.aria': 'Turn number', 'turn.save.aria': 'Save from this HUD turn',
+      'search.summary': 'Find a start point in the list', 'search.ph': 'Text or #83', 'search.aria': 'Search messages', 'choices.aria': 'Start message',
+      'search.count': '{n} matches · showing the latest 100',
+      'clean.summary': 'Export cleanup', 'clean.images': 'Remove image Markdown and tags', 'clean.ooc': 'Remove OOC',
+      'clean.urls': 'Remove lines that are only a URL', 'clean.comments': 'Remove HTML and Markdown comments',
+      'clean.context': 'Remove hidden context blocks (RP managers etc.)', 'clean.blanks': 'Collapse repeated blank lines',
+      'repair.summary': 'Repair cut-off output', 'repair.join': 'Join a reply split into several messages', 'repair.images': 'Fix cut-off image links',
+      'repair.fences': 'Close unclosed code blocks (MD)', 'repair.inline': 'Close unclosed quotes and emphasis (MD)',
+      'anchor.set': 'Start · {preview}', 'anchor.none': 'Check the message to start from.',
+      'end.set': 'End · {preview}', 'end.none': 'No end point · to the end of the chat',
+      'mark.start': 'Start here', 'mark.end': 'End here', 'preview.fallback': 'Selected message',
+      'reading': 'Reading messages…', 'readingN': 'Read {n}…',
+      'err.hudInput': 'In the HUD format, put 0 or {turn} where the turn goes. The turn must be a whole number, 0 or more.',
+      'err.roomChanged': 'The chat changed.',
+      'err.turnNotFound': 'Couldn\'t find turn {n} with this HUD format.',
+      'err.turnDup': 'This turn appears more than once. Pick the start message in the list, then press Save under "From checked message".',
+      'err.noLink': 'Couldn\'t match the message on screen to the original. Pick the start message in the list.',
+      'err.empty': 'Nothing is left to save after cleanup. Check the export cleanup options.',
+      'err.login': 'Log in to Crack, then open this again.',
+      'err.status': 'Crack responded {n} · try again in a moment.',
+      'err.format': 'Couldn\'t read the message response.',
+      'err.network': 'Couldn\'t load the messages. Check your connection.',
+      'err.timeout': 'Crack took too long to respond. Try again.',
+      'err.partial': 'Stopped after {n} · {msg}',
+      'err.noId': 'Stopped: a message has no ID.',
+      'err.loop': 'Stopped: the same page came back twice.',
+      'err.noMessages': 'This chat has no messages to save.',
+      'err.endLink': 'Couldn\'t match the end message to the original. Check "End here" again.',
+      'err.endBefore': 'The end message comes before the start message. Check the order.',
+      'panel.aria.plaitoon': 'Plaitoon log export', 'title.plaitoon': 'Plaitoon',
+      'err.p.status': 'Plaitoon responded {n} · try again in a moment.',
+      'err.p.format': 'Couldn\'t read the Plaitoon chat response. Check that you\'re logged in, then reload.',
+      'err.p.action': 'Couldn\'t find how this Plaitoon page loads the chat. Reload the page and try again.',
+      'err.p.timeout': 'Plaitoon took too long to respond. Try again.',
+      'panel.aria.teapot': 'Teapot log export', 'title.teapot': 'Teapot',
+      'err.t.login': 'Couldn\'t find your Teapot login. Log in, then reload.',
+      'err.t.expired': 'Your Teapot login expired. Reload the page and try again.',
+      'err.t.status': 'Teapot responded {n} · try again in a moment.',
+      'err.t.format': 'Couldn\'t read the Teapot chat response.',
+      'err.t.timeout': 'Teapot took too long to respond. Try again.',
+      'panel.aria.caveduck': 'Caveduck log export', 'title.caveduck': 'Caveduck',
+      'err.c.login': 'Log in to Caveduck, then reload.',
+      'err.c.status': 'Caveduck responded {n} · try again in a moment.',
+      'err.c.format': 'Couldn\'t read the Caveduck chat response.',
+      'err.c.timeout': 'Caveduck took too long to respond. Try again.',
+      'panel.aria.rofan': 'Rofan AI log export', 'title.rofan': 'Rofan AI',
+      'err.r.login': 'Log in to Rofan AI, then reload.',
+      'err.r.status': 'Rofan AI responded {n} · try again in a moment.',
+      'err.r.format': 'Couldn\'t read the Rofan AI chat response.',
+      'err.r.timeout': 'Rofan AI took too long to respond. Try again.',
+      'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
+      'role.user': 'User', 'title.fallback': 'Crack',
+      'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
+      'sum.saved': 'Saved {n} messages', 'sum.lines': 'Dialogue: {n} lines ({parts})', 'sum.switch': 'glyph switches: {n}',
+      'sum.repair': 'Repaired: {parts}', 'sum.join': 'continuations {n}', 'sum.fences': 'code blocks {n}',
+      'sum.inline': 'quotes/emphasis {n}', 'sum.images': 'image links {n}',
+      'glyph.fullwidth': 'full-width', 'glyph.ascii': 'half-width', 'glyph.boxdraw': 'box-drawing', 'glyph.wavy': 'wavy',
+      'glyph.iota': 'iota', 'glyph.hangul': 'Hangul ㅣ'
+    },
+    ja: {
+      'app.name': 'ターン指定ログ保存', 'panel.aria': 'クラックのログ保存', 'panel.title': 'ログ保存', 'close': '閉じる',
+      'format.aria': 'ファイル形式', 'lang.aria': '言語', 'lang.auto': '自動',
+      'name.label': '自キャラ名', 'name.ph': '空欄ならユーザー',
+      'all': 'チャット全体を保存', 'all.toEnd': '最初からチェックした所まで保存',
+      'from.title': 'チェックしたメッセージから', 'from.aria': 'チェックしたメッセージから保存', 'save': '保存',
+      'end.title': 'チェックしたメッセージまで', 'end.clear': '解除', 'end.clear.aria': '終点のチェックを解除',
+      'hud.title': 'HUDのターンから', 'hud.hint': '空欄なら自動で探します。自分で指定するときは、ターン番号の位置に 0 か {turn} を入れてください。',
+      'hud.label': '書式', 'hud.ph': '自動 / T(0)', 'hud.aria': 'HUDの書式',
+      'turn.label': 'ターン', 'turn.aria': 'ターン番号', 'turn.save.aria': 'このHUDのターンから保存',
+      'search.summary': '一覧から開始点を探す', 'search.ph': '本文 または #83', 'search.aria': 'メッセージ検索', 'choices.aria': '開始メッセージ',
+      'search.count': '{n}件一致 · 最新100件まで表示',
+      'clean.summary': '書き出し時の整理', 'clean.images': '画像のMarkdown・タグを削除', 'clean.ooc': 'OOCを削除',
+      'clean.urls': 'URLだけの行を削除', 'clean.comments': 'HTML・Markdownのコメントを削除',
+      'clean.context': '隠しコンテキストブロックを削除（RPマネージャーなど）', 'clean.blanks': '連続する空行をまとめる',
+      'repair.summary': '途切れた出力の修復', 'repair.join': '分かれた続きの出力をつなげて保存', 'repair.images': '切れた画像リンクを修復',
+      'repair.fences': '閉じていないコードブロックを閉じる（MD）', 'repair.inline': '閉じていない台詞の引用符・強調を閉じる（MD）',
+      'anchor.set': '開始 · {preview}', 'anchor.none': '開始するメッセージにチェックしてください。',
+      'end.set': '終点 · {preview}', 'end.none': '終点なし · チャットの最後まで',
+      'mark.start': 'ここから', 'mark.end': 'ここまで', 'preview.fallback': '選択したメッセージ',
+      'reading': 'メッセージを読み込み中…', 'readingN': '{n}件読み込み中…',
+      'err.hudInput': 'HUDの書式にはターンの位置に 0 か {turn} を、ターン番号には0以上の整数を入れてください。',
+      'err.roomChanged': 'チャットが切り替わりました。',
+      'err.turnNotFound': '入力したHUDの書式では{n}ターンが見つかりませんでした。',
+      'err.turnDup': '同じターンが複数あります。一覧から開始メッセージを選び、「チェックしたメッセージから」の保存を押してください。',
+      'err.noLink': '画面のメッセージと原文を対応づけられませんでした。一覧から開始メッセージを選んでください。',
+      'err.empty': '整理したあとに保存する本文が残っていません。書き出し時の整理の設定を確認してください。',
+      'err.login': 'クラックにログインしてから開き直してください。',
+      'err.status': 'クラックの応答 {n} · 少し待ってからもう一度試してください。',
+      'err.format': 'メッセージ応答の形式を確認できませんでした。',
+      'err.network': 'メッセージを読み込めませんでした。接続を確認してください。',
+      'err.timeout': 'クラックの応答がタイムアウトしました。もう一度試してください。',
+      'err.partial': '{n}件読んだところで中断 · {msg}',
+      'err.noId': 'IDのないメッセージがあるため保存を中断しました。',
+      'err.loop': '同じページが繰り返されたため保存を中断しました。',
+      'err.noMessages': 'このチャットには保存するメッセージがありません。',
+      'err.endLink': '終点のメッセージと原文を対応づけられませんでした。「ここまで」をもう一度チェックしてください。',
+      'err.endBefore': '終点のメッセージが開始より前にあります。チェックの順番を確認してください。',
+      'panel.aria.plaitoon': 'Plaitoon のログ保存', 'title.plaitoon': 'Plaitoon',
+      'err.p.status': 'Plaitoon の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.p.format': 'Plaitoon の会話の応答を読めませんでした。ログイン状態を確認して再読み込みしてください。',
+      'err.p.action': 'Plaitoon の画面で会話を読み込む機能が見つかりませんでした。再読み込みしてからもう一度試してください。',
+      'err.p.timeout': 'Plaitoon の応答がタイムアウトしました。もう一度試してください。',
+      'panel.aria.teapot': 'Teapot のログ保存', 'title.teapot': 'Teapot',
+      'err.t.login': 'Teapot のログイン情報が見つかりません。ログインしてから再読み込みしてください。',
+      'err.t.expired': 'Teapot のログインの期限が切れました。再読み込みしてからもう一度試してください。',
+      'err.t.status': 'Teapot の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.t.format': 'Teapot の会話の応答を読めませんでした。',
+      'err.t.timeout': 'Teapot の応答がタイムアウトしました。もう一度試してください。',
+      'panel.aria.caveduck': 'Caveduck のログ保存', 'title.caveduck': 'Caveduck',
+      'err.c.login': 'Caveduck にログインしてから再読み込みしてください。',
+      'err.c.status': 'Caveduck の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.c.format': 'Caveduck の会話の応答を読めませんでした。',
+      'err.c.timeout': 'Caveduck の応答がタイムアウトしました。もう一度試してください。',
+      'panel.aria.rofan': 'ロファンAI のログ保存', 'title.rofan': 'ロファンAI',
+      'err.r.login': 'ロファンAI にログインしてから再読み込みしてください。',
+      'err.r.status': 'ロファンAI の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.r.format': 'ロファンAI の会話の応答を読めませんでした。',
+      'err.r.timeout': 'ロファンAI の応答がタイムアウトしました。もう一度試してください。',
+      'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
+      'role.user': 'ユーザー', 'title.fallback': 'クラック',
+      'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
+      'sum.saved': '{n}件のメッセージを保存', 'sum.lines': '台詞 {n}行（{parts}）', 'sum.switch': 'グリフ切替 {n}回',
+      'sum.repair': '修復 {parts}', 'sum.join': '続き {n}', 'sum.fences': 'コードブロック {n}',
+      'sum.inline': '台詞・強調 {n}', 'sum.images': '画像リンク {n}',
+      'glyph.fullwidth': '全角', 'glyph.ascii': '半角', 'glyph.boxdraw': '罫線', 'glyph.wavy': '波線',
+      'glyph.iota': 'イオタ', 'glyph.hangul': 'ハングル ㅣ'
+    },
+    zh: {
+      'app.name': '按回合保存记录', 'panel.aria': '保存 Crack 记录', 'panel.title': '保存记录', 'close': '关闭',
+      'format.aria': '文件格式', 'lang.aria': '语言', 'lang.auto': '自动',
+      'name.label': '我的角色名', 'name.ph': '留空则为用户',
+      'all': '保存整个聊天', 'all.toEnd': '从开头保存到勾选处',
+      'from.title': '从勾选的消息开始', 'from.aria': '从勾选的消息开始保存', 'save': '保存',
+      'end.title': '到勾选的消息为止', 'end.clear': '清除', 'end.clear.aria': '取消终点勾选',
+      'hud.title': '从 HUD 回合开始', 'hud.hint': '留空则自动查找。要自行指定，请在回合数的位置填 0 或 {turn}。',
+      'hud.label': '格式', 'hud.ph': '自动 / T(0)', 'hud.aria': 'HUD 格式',
+      'turn.label': '回合', 'turn.aria': '回合数', 'turn.save.aria': '从此 HUD 回合开始保存',
+      'search.summary': '在列表中查找起点', 'search.ph': '正文或 #83', 'search.aria': '搜索消息', 'choices.aria': '起始消息',
+      'search.count': '{n} 条匹配 · 最多显示最近 100 条',
+      'clean.summary': '导出整理', 'clean.images': '删除图片 Markdown 和标签', 'clean.ooc': '删除 OOC',
+      'clean.urls': '删除只有网址的行', 'clean.comments': '删除 HTML 和 Markdown 注释',
+      'clean.context': '删除隐藏的上下文块（RP 管理器等）', 'clean.blanks': '合并连续空行',
+      'repair.summary': '修复中断的输出', 'repair.join': '合并被拆成多条的续写', 'repair.images': '修复被截断的图片链接',
+      'repair.fences': '闭合未闭合的代码块（MD）', 'repair.inline': '闭合未闭合的引号和强调（MD）',
+      'anchor.set': '起点 · {preview}', 'anchor.none': '请勾选要开始的消息。',
+      'end.set': '终点 · {preview}', 'end.none': '未选终点 · 直到聊天末尾',
+      'mark.start': '从这里', 'mark.end': '到这里', 'preview.fallback': '已选消息',
+      'reading': '正在读取消息…', 'readingN': '已读取 {n} 条…',
+      'err.hudInput': 'HUD 格式中请在回合数的位置填 0 或 {turn}，回合数请填 0 以上的整数。',
+      'err.roomChanged': '聊天已切换。',
+      'err.turnNotFound': '按此 HUD 格式未找到第 {n} 回合。',
+      'err.turnDup': '有多个相同的回合。请在列表中选择起始消息，然后点“从勾选的消息开始”旁的保存。',
+      'err.noLink': '无法将屏幕上的消息对应到原文。请在列表中选择起始消息。',
+      'err.empty': '整理后没有可保存的正文。请检查导出整理选项。',
+      'err.login': '请登录 Crack 后重新打开。',
+      'err.status': 'Crack 返回 {n} · 请稍后重试。',
+      'err.format': '无法识别消息响应的格式。',
+      'err.network': '无法加载消息。请检查网络连接。',
+      'err.timeout': 'Crack 响应超时。请重试。',
+      'err.partial': '读取 {n} 条后中断 · {msg}',
+      'err.noId': '有消息缺少 ID，已停止保存。',
+      'err.loop': '同一页面重复出现，已停止保存。',
+      'err.noMessages': '此聊天没有可保存的消息。',
+      'err.endLink': '无法将终点消息对应到原文。请重新勾选“到这里”。',
+      'err.endBefore': '终点消息在起始消息之前。请检查勾选顺序。',
+      'panel.aria.plaitoon': '保存 Plaitoon 记录', 'title.plaitoon': 'Plaitoon',
+      'err.p.status': 'Plaitoon 返回 {n} · 请稍后重试。',
+      'err.p.format': '无法读取 Plaitoon 的聊天响应。请确认已登录后刷新页面。',
+      'err.p.action': '未在 Plaitoon 页面中找到加载聊天的功能。请刷新页面后重试。',
+      'err.p.timeout': 'Plaitoon 响应超时。请重试。',
+      'panel.aria.teapot': '保存 Teapot 记录', 'title.teapot': 'Teapot',
+      'err.t.login': '未找到 Teapot 的登录信息。请登录后刷新页面。',
+      'err.t.expired': 'Teapot 登录已过期。请刷新页面后重试。',
+      'err.t.status': 'Teapot 返回 {n} · 请稍后重试。',
+      'err.t.format': '无法读取 Teapot 的聊天响应。',
+      'err.t.timeout': 'Teapot 响应超时。请重试。',
+      'panel.aria.caveduck': '保存 Caveduck 记录', 'title.caveduck': 'Caveduck',
+      'err.c.login': '请登录 Caveduck 后刷新页面。',
+      'err.c.status': 'Caveduck 返回 {n} · 请稍后重试。',
+      'err.c.format': '无法读取 Caveduck 的聊天响应。',
+      'err.c.timeout': 'Caveduck 响应超时。请重试。',
+      'panel.aria.rofan': '保存 Rofan AI 记录', 'title.rofan': 'Rofan AI',
+      'err.r.login': '请登录 Rofan AI 后刷新页面。',
+      'err.r.status': 'Rofan AI 返回 {n} · 请稍后重试。',
+      'err.r.format': '无法读取 Rofan AI 的聊天响应。',
+      'err.r.timeout': 'Rofan AI 响应超时。请重试。',
+      'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
+      'role.user': '用户', 'title.fallback': 'Crack',
+      'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
+      'sum.saved': '已保存 {n} 条消息', 'sum.lines': '对白 {n} 行（{parts}）', 'sum.switch': '符号切换 {n} 次',
+      'sum.repair': '修复 {parts}', 'sum.join': '续写 {n}', 'sum.fences': '代码块 {n}',
+      'sum.inline': '对白/强调 {n}', 'sum.images': '图片链接 {n}',
+      'glyph.fullwidth': '全角', 'glyph.ascii': '半角', 'glyph.boxdraw': '制表符', 'glyph.wavy': '波浪',
+      'glyph.iota': 'Iota', 'glyph.hangul': '韩文 ㅣ'
+    }
+  };
+  // 고른 값('auto' 또는 언어 코드)과 브라우저 언어 목록으로 언어를 정한다. 지원하지 않는 언어만 있으면 영어.
+  function pickLang(choice, preferred) {
+    if (LANGS.includes(choice)) return choice;
+    for (const tag of preferred || []) {
+      const base = String(tag || '').toLowerCase().split(/[-_]/)[0];
+      if (LANGS.includes(base)) return base;
+    }
+    return 'en';
+  }
+  function tr(lang, key, vars) {
+    const text = I18N[lang]?.[key] ?? I18N.ko[key] ?? key;
+    return vars ? text.replace(/\{(\w+)\}/g, (all, name) => name in vars ? String(vars[name]) : all) : text;
+  }
 
   // 상태줄을 칸 단위로 읽는다. 일반 문장 속 숫자와 코드 예시는 턴으로 세지 않는다.
   function turnNumber(body) {
@@ -46,7 +353,7 @@
   const normalizeHUD = text => text.normalize('NFKC').replace(/[︎️]/g, '').trim();
   function hudMatcher(template) {
     const example = normalizeHUD(template);
-    const slot = /\{턴\}/.exec(example) || /(?<!\d)0(?!\d)/.exec(example);
+    const slot = /\{(?:턴|turn|ターン|回合)\}/i.exec(example) || /(?<!\d)0(?!\d)/.exec(example);
     if (!slot) return null;
     const left = example.slice(0, slot.index).split(/[|│┃║\[]/).pop().trim();
     const right = example.slice(slot.index + slot[0].length).split(/[|│┃║\[\]]/)[0].trim();
@@ -70,7 +377,7 @@
     return JSON.stringify(value);
   }
 
-  const label = row => row.role + (row.hudLabel ? ' · ' + row.hudLabel : row.turn == null ? '' : ' · #' + row.turn);
+  const label = (row, lang = 'ko') => (row.role === '유저' ? tr(lang, 'role.user') : row.role) + (row.hudLabel ? ' · ' + row.hudLabel : row.turn == null ? '' : ' · #' + row.turn);
   // 일부 화면은 원문 ID와 별도의 그룹 ID를 쓴다. 본문 전체가 유일하게 일치할 때만 대체한다.
   function visibleText(body) {
     return withoutComments(body).replace(IMAGE, '').replace(/\[([^\]\r\n]+)\]\([^\r\n)]*\)/g, '$1')
@@ -206,6 +513,15 @@
     }
     return null;
   }
+
+  // 장면 머리줄(플레이툰 봇 등): `** └ 제5과 지하 격리시설 … | 권도현, 한겨울**` = 장소 | 등장인물.
+  // 화자 줄이 아니다. MD · HTML은 굵은 한 줄로 다듬고(여는 ** 뒤 빈칸이 있으면 굵게 안 풀린다),
+  // TXT는 [ ]로 감싼다 — 몽몽업은 별표를 떼고 읽어서 `**└ 지하실 | 도현**`의 '└ 지하실'을 화자로 잡는다.
+  // 굵게 감싼 줄만 본다. 맨 줄 `└ 닉네임｜댓글`은 게시판 댓글이라 몽몽업이 화자로 읽는 게 맞다.
+  const SCENE = /^[ \t]*\*\*[ \t]*([└┗╰↳⤷][^\r\n*]*?[|｜│][^\r\n*]*?)[ \t]*\*\*[ \t]*$/u;
+  const sceneLine = line => SCENE.exec(line)?.[1].replace(/\*\*/g, '').trim() || null;
+  // AI가 쓴 `유저 | "대사"` · `{{user}}｜"대사"`는 유저 캐릭터의 대사다. TXT에선 내 캐릭터명으로 바꾼다.
+  const USER_SPEAKER = /^(?:유저|user|ユーザー|用户|\{\{user\}\}|<user>)$/i;
 
   const newTally = () => ({ fullwidth: 0, ascii: 0, boxdraw: 0, wavy: 0, iota: 0, hangul: 0,
     repaired: 0, narration: 0, fences: 0, images: 0 });
@@ -400,6 +716,8 @@
           return line.trimEnd() + ')';
         }
       }
+      const scene = sceneLine(line);
+      if (scene) return '**' + scene + '**';
       if (!user) {
         const spoken = speakerLine(line, tally);
         if (spoken !== null) {
@@ -616,16 +934,17 @@
       }
       // 닫는 별표가 빠진 통짜 지문·강조(`*그는 …`, `**…`)는 MD와 같은 규칙으로 닫는다.
       // 그대로 두면 inlineHtml 이 짝을 못 찾아 별표가 글자로 찍힌다. 글리프는 원문 그대로 둔다.
+      const scene = sceneLine(line);
       const open = /^(\*\*|\*)(?![\s*])([^*\r\n]+?)\s*$/.exec(line);
-      paragraph.push(open ? open[1] + open[2] + open[1] : line);
+      paragraph.push(scene ? '**' + scene + '**' : open ? open[1] + open[2] + open[1] : line);
     }
     flush();
     return chunks.join('\n');
   }
 
-  function readerHtml(rows, title, matchHUD, characterName = '') {
+  function readerHtml(rows, title, matchHUD, characterName = '', lang = 'ko') {
     const safeTitle = escape(title);
-    const userName = characterName.trim().slice(0, 80) || '유저';
+    const userName = characterName.trim().slice(0, 80) || tr(lang, 'role.user');
     const transcript = rows.map(row => {
       const user = row.role === '유저';
       const name = user ? userName : (row.hudLabel || (Number.isSafeInteger(row.turn) ? '#' + row.turn : ''));
@@ -634,7 +953,7 @@
         '<div class="msg-content">' + transcriptBlocks(row.body, matchHUD, 0, !user) + '</div></div></article>';
     }).join('\n');
     return `<!doctype html>
-<html lang="ko">
+<html lang="${escape(tr(lang, 'html.lang'))}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -682,9 +1001,9 @@
 </head>
 <body>
   <header><h1>${safeTitle}</h1>
-    <fieldset><legend>읽기 방식</legend>
-      <label><input id="view-novel" type="radio" name="layout" checked> 소설형</label>
-      <label><input id="view-chat" type="radio" name="layout"> 채팅형</label>
+    <fieldset><legend>${escape(tr(lang, 'html.layout'))}</legend>
+      <label><input id="view-novel" type="radio" name="layout" checked> ${escape(tr(lang, 'html.novel'))}</label>
+      <label><input id="view-chat" type="radio" name="layout"> ${escape(tr(lang, 'html.chat'))}</label>
     </fieldset>
   </header>
   <main>
@@ -703,9 +1022,9 @@ ${transcript}
   //   유저 메시지의 따옴표로 시작하는 줄에는 내 캐릭터명을 붙여 '나'의 대사로 읽히게 한다.
   const SEP_CHARS = '|｜:：/／>›»▶▷►→~∥·•⋮–—Ιǀ│┃∣¦ㅣ\\-';
   const MONG_NAME = new RegExp('^[^\\s"“”\'‘’「」『』(\\[<#*' + SEP_CHARS + '][^"“”\'‘’「『*' + SEP_CHARS + ']{0,13}$', 'u');
-  function speakerName(name) {
+  function speakerName(name, lang = 'ko') {
     const text = String(name || '').replace(/\s+/g, ' ').trim();
-    return MONG_NAME.test(text) && text.split(' ').length <= 2 && !/[.,!?…"'“”‘’()[\]{}<>/\\~]|\d$/.test(text) ? text : '유저';
+    return MONG_NAME.test(text) && text.split(' ').length <= 2 && !/[.,!?…"'“”‘’()[\]{}<>/\\~]|\d$/.test(text) ? text : tr(lang, 'role.user');
   }
   const STAR_SPAN = /(?<![*\\])\*(?![\s*])([^*\n]+?)(?<![\s*\\])\*(?!\*)/g;
   const DIALOGUE_QUOTE = /["“”「」『』]/;
@@ -752,11 +1071,14 @@ ${transcript}
     const out = [];
     for (let line of lines) {
       line =line.replace(/^(?:[ \t]{0,3}>[ \t]?)+/, '').replace(/[ \t]+$/, '');
+      const scene = sceneLine(line);
+      if (scene) { out.push('[' + scene + ']'); continue; }
       const spoken = speakerLine(line, null);
       if (spoken !== null) {
         const closed = repair?.inline ? closeSpeech(spoken) : spoken;
         const m = /^\*\*([^*\n]+)\*\*｜/.exec(closed);
-        out.push(m[1].trim() + '｜' + plainStars(closed.slice(m[0].length), false));
+        const name = m[1].trim();
+        out.push((USER_SPEAKER.test(name) ? userName : name) + '｜' + plainStars(closed.slice(m[0].length), false));
         continue;
       }
       line = plainStars(line, starStyle);
@@ -766,59 +1088,339 @@ ${transcript}
     return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
   }
 
-  function readerText(rows, matchHUD, repair = REPAIR_DEFAULTS, characterName = '') {
-    const userName = speakerName(characterName);
+  function readerText(rows, matchHUD, repair = REPAIR_DEFAULTS, characterName = '', lang = 'ko') {
+    const userName = speakerName(characterName, lang);
     return rows.map(row => mongmongLines(row.body, row.role === '유저', userName, repair, matchHUD))
       .filter(Boolean).join('\n\n') + '\n';
   }
 
-  function serialize(rows, format, title, matchHUD, stats, repair, characterName) {
+  function serialize(rows, format, title, matchHUD, stats, repair, characterName, lang = 'ko') {
     if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair);
-    if (format === 'html') return readerHtml(rows, title, matchHUD, characterName);
-    return readerText(rows, matchHUD, repair, characterName);
+    if (format === 'html') return readerHtml(rows, title, matchHUD, characterName, lang);
+    return readerText(rows, matchHUD, repair, characterName, lang);
   }
 
   // 저장 뒤 상태줄. 무엇이 정리됐는지 숫자로 보여야 조용히 틀어지는 일이 없다.
   // 원래 글리프는 기호 대신 말로 적는다 — 전각 ｜ 는 상태줄에서 구분선처럼 보여 숫자가 깨져 읽힌다.
-  function summary(count, format, s) {
-    let head = count.toLocaleString() + '개 메시지 저장';
+  function summary(count, format, s, lang = 'ko') {
+    const t = (key, vars) => tr(lang, key, vars);
+    let head = t('sum.saved', { n: count.toLocaleString() });
     if (format !== 'md' || !s) return head;
     if (s.lastTurn != null) head += ' · T' + s.firstTurn + '–T' + s.lastTurn;
     const spoken = glyphKeys.reduce((count, glyph) => count + s[glyph], 0);
-    const parts = glyphKeys.filter(glyph => s[glyph]).map(glyph => GLYPH_NAMES[glyph] + ' ' + s[glyph].toLocaleString());
-    let detail = spoken ? '\n대사 ' + spoken.toLocaleString() + '줄 (' + parts.join(' · ') + ')' : '';
-    if (s.switches) detail += ' · 글리프 전환 ' + s.switches + '회';
+    const parts = glyphKeys.filter(glyph => s[glyph]).map(glyph => t('glyph.' + glyph) + ' ' + s[glyph].toLocaleString());
+    let detail = spoken ? '\n' + t('sum.lines', { n: spoken.toLocaleString(), parts: parts.join(' · ') }) : '';
+    if (s.switches) detail += ' · ' + t('sum.switch', { n: s.switches });
     const repairs = [];
-    if (s.sourceMessages > count) repairs.push('이어쓰기 ' + (s.sourceMessages - count));
-    if (s.fences) repairs.push('코드블록 ' + s.fences);
-    if (s.repaired) repairs.push('대사·강조 ' + s.repaired);
-    if (s.images) repairs.push('이미지 링크 ' + s.images);
-    return head + detail + (repairs.length ? '\n복구 ' + repairs.join(' · ') : '');
+    if (s.sourceMessages > count) repairs.push(t('sum.join', { n: s.sourceMessages - count }));
+    if (s.fences) repairs.push(t('sum.fences', { n: s.fences }));
+    if (s.repaired) repairs.push(t('sum.inline', { n: s.repaired }));
+    if (s.images) repairs.push(t('sum.images', { n: s.images }));
+    return head + detail + (repairs.length ? '\n' + t('sum.repair', { parts: repairs.join(' · ') }) : '');
+  }
+
+  // ── 플레이툰 ──
+  // 대화는 REST API가 아니라 Next.js 서버 액션 getChatRoomMessages 가 RSC(flight) 글로 돌려준다.
+  //   0:{"a":"$@1",…}                         답의 뿌리 — 1번 줄을 가리킨다
+  //   1:[{id, parts, role, createdAt, …}, …]   메시지 (오래된 것부터)
+  //   2:T1aef,<본문>                           긴 글. 길이는 UTF-8 바이트 수(16진)이고 줄바꿈 없이 다음 줄이 붙는다
+  // 메시지 본문은 "$2" · "$a" 처럼 줄 번호(16진)로 가리키고, '$'로 시작하는 원래 글은 '$$'로 적힌다.
+  const PLAITOON_PAGE = 100;
+  function parseFlight(text) {
+    const json = {}, texts = {};
+    let at = 0;
+    while (at < text.length) {
+      const colon = text.indexOf(':', at);
+      if (colon < 0) break;
+      const id = text.slice(at, colon).trim();
+      const sized = /^T([0-9a-f]+),/.exec(text.slice(colon + 1, colon + 12));
+      if (sized) {
+        let bytes = parseInt(sized[1], 16), end = colon + 1 + sized[0].length;
+        const begin = end;
+        while (bytes > 0 && end < text.length) {
+          const code = text.codePointAt(end);
+          bytes -= code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+          end += code > 0xffff ? 2 : 1;
+        }
+        texts[id] = text.slice(begin, end);
+        at = end;
+      } else {
+        let end = text.indexOf('\n', colon);
+        if (end < 0) end = text.length;
+        try { json[id] = JSON.parse(text.slice(colon + 1, end)); } catch { json[id] = undefined; }
+        at = end + 1;
+      }
+    }
+    const resolve = (value, depth) => {
+      if (depth > 32) return undefined;
+      if (typeof value === 'string') {
+        if (value.startsWith('$$')) return value.slice(1);
+        const ref = /^\$@?([0-9a-f]+)$/.exec(value);
+        if (ref) return ref[1] in texts ? texts[ref[1]] : resolve(json[ref[1]], depth + 1);
+        if (value.startsWith('$D')) return value.slice(2);
+        return value === '$undefined' ? undefined : value;
+      }
+      if (Array.isArray(value)) return value.map(item => resolve(item, depth + 1));
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item, depth + 1)]));
+      }
+      return value;
+    };
+    return resolve(json['0'] && 'a' in json['0'] ? json['0'].a : json['1'], 0);
+  }
+
+  // 서버 액션 ID는 배포마다 바뀐다. 방 화면 청크의 createServerReference("<ID>", …, "getChatRoomMessages")에서 찾는다.
+  const plaitoonAction = js =>
+    /createServerReference\)?\(\s*"([0-9a-f]{32,})"[^"()]*?"getChatRoomMessages"\s*\)/.exec(js)?.[1] ?? null;
+
+  // 본문의 {{image:image14}} = 캐릭터 그림. 방 화면 HTML의 flight에 이름 → 주소가 있다.
+  // 캐릭터가 여럿이라 같은 이름이 다른 그림을 가리키면 어느 쪽인지 모르므로 풀지 않는다.
+  function plaitoonAssets(page) {
+    const pushes = [...page.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)];
+    const flight = pushes.length ? pushes.map(m => { try { return JSON.parse(m[1]); } catch { return ''; } }).join('') : page;
+    const found = {};
+    const asset = /"assetName":("(?:[^"\\]|\\.)+"),"activationContext":(null|"(?:[^"\\]|\\.)*"),"assetPath":"(https:\/\/[^"\\\s]+)"/g;
+    for (const m of flight.matchAll(asset)) {
+      let name, alt;
+      try { name = JSON.parse(m[1]); alt = m[2] === 'null' ? '' : JSON.parse(m[2]); } catch { continue; }
+      if (!(name in found)) found[name] = { url: m[3], alt };
+      else if (found[name] && found[name].url !== m[3]) found[name] = null;
+    }
+    return found;
+  }
+
+  // 그림 표시는 그 줄에서 떼어 바로 다음 단락으로 옮긴다. 지문 별표 안(`*…빛났다.{{image:x}}*`)에
+  // 그대로 두면 이미지 단락 규칙이 줄을 쪼개면서 *지문*이 깨진다. 주소를 모르면 표시를 그대로 남긴다
+  // (내보내기 정리의 이미지 제거가 지운다).
+  const IMAGE_TOKEN = /\{\{image:([^}\r\n]+)\}\}/g;
+  function plaitoonBody(message, assets = {}) {
+    const body = (Array.isArray(message?.parts) ? message.parts : []).map(part =>
+      typeof part?.text === 'string' ? part.text
+        : typeof part?.url === 'string' && imageDestination(part.url) ? '![](' + part.url + ')' : '').filter(Boolean).join('\n\n');
+    if (!body.includes('{{image:')) return body;
+    return body.split('\n').map(line => {
+      const tokens = [...line.matchAll(IMAGE_TOKEN)];
+      if (!tokens.length) return line;
+      const text = line.replace(/([ \t]*)\{\{image:[^}\r\n]+\}\}([ \t]*)/g, (all, before, after) => before && after ? ' ' : '').trimEnd();
+      const images = tokens.map(token => {
+        const found = assets[token[1].trim()];
+        if (!found || !imageDestination(found.url)) return token[0];
+        return '![' + (found.alt || token[1]).replace(/[\[\]\r\n]/g, '') + '](' + found.url + ')';
+      });
+      return [text, ...images].filter(part => part.trim()).join('\n\n');
+    }).join('\n');
+  }
+
+  // 한 페이지(오래된 것부터)를 크랙 응답 꼴(최신 먼저 · 다음 커서)로 바꾼다. 그래야 수집 · 범위 · 복구를 그대로 쓴다.
+  // 다음 페이지는 '이 메시지보다 오래된 것' — 이 페이지에서 가장 오래된 메시지 ID가 커서다.
+  function plaitoonRows(list, assets, limit = PLAITOON_PAGE) {
+    return {
+      messages: list.slice().reverse().map(m => ({ _id: m?.id, role: m?.role, content: plaitoonBody(m, assets) })),
+      nextCursor: list.length >= limit ? list[0]?.id ?? null : null
+    };
+  }
+
+  // ── 티팟 ──
+  // REST API(api.teapotchat.com). 메시지 하나가 한 턴이다: 유저 입력 user_chat + 고른 답 selected_response.
+  //   GET /v1/chat/chats/<방>/messages?limit=N&before_index=K → { messages: [오래된 것부터], next_before_index }
+  // next_before_index 는 이 페이지에서 가장 작은 index, 더 없으면 null. 첫 인사말은 메시지가 아니라
+  // 방 정보(GET /v1/chat/chats/<방>)의 start_setting.start_message 에 있다.
+  // 본문 표시: {{img::주소}} = 그림, <br> = 줄바꿈, <StatusBar … /> 같은 대문자 태그 = 제작자 상태창.
+  const TEAPOT_PAGE = 100;
+  const TEAPOT_IMAGE = /\{\{img::([^}\s]+)\}\}/g;
+  const TEAPOT_COMPONENT = /<([A-Z][\w.]*)((?:\s+[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*\/>/g;
+  const TEAPOT_PIECE = new RegExp(TEAPOT_IMAGE.source + '|' + TEAPOT_COMPONENT.source, 'g');
+
+  // 상태창은 화면에서만 그려진다. 값은 버리지 않고 `이름: 값` 줄로 코드 블록에 담는다(티팟 · 케이브덕).
+  // 값 속 줄바꿈은 ' / '로 잇고, 코드 블록을 닫아 버리는 ```는 '''로 바꾼다.
+  const fieldBlock = (name, pairs) => ['```' + name,
+    ...pairs.map(([key, value]) => key + ': ' + String(value).replace(/\s*\r?\n\s*/g, ' / ').replace(/`{3,}/g, "'''")), '```'].join('\n');
+  const teapotComponent = (name, attrs) => fieldBlock(name,
+    [...attrs.matchAll(/([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g)].map(m => [m[1], m[2] ?? m[3] ?? m[4]?.trim() ?? 'true']));
+
+  // 그림 · 상태창은 그 줄에서 떼어 바로 다음 단락으로 옮기고 앞뒤를 빈 줄로 띄운다(플레이툰과 같은 까닭 —
+  // *지문* 안에 두거나 글과 한 단락에 두면 깨진다). 주소가 http(s)가 아니면 표시를 그대로 남긴다.
+  // `"대사"<br>` 바로 뒤 줄바꿈은 <br>과 같은 한 번의 줄바꿈이다.
+  function teapotBody(text) {
+    if (typeof text !== 'string') return '';
+    const body = text.replace(/<br\s*\/?>[ \t]*(?:\r?\n)?/gi, '\n');
+    if (!body.includes('{{img::') && !/<[A-Z]/.test(body)) return body;
+    const SPLIT = '\u0000';
+    let moved = false;
+    const marked = body.split('\n').map(line => {
+      const blocks = [];
+      const rest = line.replace(new RegExp('([ \\t]*)(?:' + TEAPOT_PIECE.source + ')([ \\t]*)', 'g'),
+        (all, before, url, name, attrs, after) => {
+          if (url && !imageDestination(url)) return all;
+          blocks.push(url ? '![](' + url + ')' : teapotComponent(name, attrs));
+          return before && after ? ' ' : '';
+        }).trimEnd();
+      if (!blocks.length) return line;
+      moved = true;
+      return (rest.trim() ? rest : '') + blocks.map(block => SPLIT + block + SPLIT).join('');
+    }).join('\n');
+    if (!moved) return body;
+    // 표시 자리 = 단락 경계. 원래 있던 빈 줄과 겹치면 하나로 합친다.
+    return marked.replace(/\n*\u0000+\n*/g, '\n\n').replace(/^\n\n/, '').replace(/\n\n$/, '');
+  }
+
+  // 한 페이지를 크랙 응답 꼴(최신 먼저 · 다음 커서)로 바꾼다. 턴 하나 = 유저 메시지 + AI 메시지 두 줄이고,
+  // 둘 다 groupId 가 그 턴 ID라 화면 말풍선(data-message-id)과 이어진다. 마지막 페이지엔 인사말을 붙인다.
+  function teapotRows(page, meta) {
+    const rows = [];
+    for (const m of Array.isArray(page?.messages) ? page.messages : []) {
+      if (!m?.id || m.is_deleted) continue;
+      const answer = (m.selected_response ?? m.selected_original_response)?.response;
+      if (typeof m.user_chat === 'string' && m.user_chat.trim()) {
+        rows.push({ _id: m.id + ':user', groupId: m.id, role: 'user', content: teapotBody(m.user_chat) });
+      }
+      if (typeof answer === 'string') rows.push({ _id: m.id, groupId: m.id, role: 'assistant', content: teapotBody(answer) });
+    }
+    const next = page?.next_before_index;
+    const last = next === null || next === undefined;
+    const greeting = meta?.start_setting?.start_message;
+    if (last && typeof greeting === 'string' && greeting.trim()) {
+      const key = 'start-' + meta.oc_id + '-' + (meta.start_setting_idx ?? 0);
+      rows.unshift({ _id: key, groupId: key, role: 'assistant', content: teapotBody(greeting) });
+    }
+    return { messages: rows.reverse(), nextCursor: last ? null : String(next) };
+  }
+
+  // ── 케이브덕 ──
+  // 같은 사이트 API(로그인 쿠키). 대화 하나(chat)가 한 턴이다: 유저 입력 query + 고른 답 answer, 둘 다 언어별 글.
+  //   GET /api/chat/sessions/<방>/chats?page_size=N[&chat_id=<커서>] → { chats: [최신 먼저], has_next }
+  // 커서는 이 페이지에서 가장 오래된 chat id, has_next 면 더 오래된 것이 있다. page_size 는 100까지 된다.
+  // 첫 대화(greeting)는 인사말이고 query 는 자리 채움('...')이라 유저 메시지로 넣지 않는다.
+  // 표정 그림(media)은 답 맨 앞 그림 단락, 제작자 상태창 값 · 플레이어 위젯 값은 답 뒤 코드 블록으로 둔다.
+  const CAVEDUCK_PAGE = 100;
+  function caveduckText(value, langs) {
+    if (typeof value === 'string') return value;
+    if (!value || typeof value !== 'object') return '';
+    for (const lang of langs) if (typeof value[lang] === 'string' && value[lang].trim()) return value[lang];
+    return Object.values(value).find(text => typeof text === 'string' && text.trim()) || '';
+  }
+  const caveduckFields = values => values && typeof values === 'object' && !Array.isArray(values)
+    ? Object.entries(values).filter(([, value]) => value !== null && value !== undefined && typeof value !== 'object' && String(value).trim())
+    : [];
+  function caveduckRows(page) {
+    const rows = [];
+    const chats = Array.isArray(page?.chats) ? page.chats : [];
+    for (const chat of chats) {
+      const data = chat?.content?.data;
+      if (chat?.id === null || chat?.id === undefined || !data || typeof data !== 'object') continue;
+      const key = String(chat.id);
+      const langs = [data.user_lang, data.lang_llm_out, data.lang_llm_in, 'ko'].filter(Boolean);
+      const parts = [];
+      const files = Array.isArray(data.media?.files) ? data.media.files : [];
+      const picture = files.find(file => file?.name === 'standard') ?? files[0];
+      if (picture && typeof picture.url === 'string' && imageDestination(picture.url)) {
+        parts.push('![' + String(data.imageName ?? '').replace(/[\[\]\r\n]/g, '') + '](' + picture.url + ')');
+      }
+      const answer = caveduckText(data.answer, langs);
+      if (answer.trim()) parts.push(answer);
+      for (const [name, values] of [['status', data.creator_widget_value], ['player', data.player_widget_template_value]]) {
+        const pairs = caveduckFields(values);
+        if (pairs.length) parts.push(fieldBlock(name, pairs));
+      }
+      if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n') });
+      const query = data.greeting ? '' : caveduckText(data.query, langs);
+      if (query.trim()) rows.push({ _id: key + ':user', groupId: key, role: 'user', content: query });
+    }
+    const oldest = chats.at(-1)?.id;
+    return { messages: rows, nextCursor: page?.has_next && oldest !== null && oldest !== undefined ? String(oldest) : null };
+  }
+
+  // ── 로판AI ──
+  // 같은 사이트 API(로그인 쿠키). 기록 하나(log)가 한 턴이다: 유저 입력 user_chat + 답 bot_chat.
+  //   POST /api/chat/GetChatLogs { chatId, beforeTimestamp, limit } → [오래된 것 먼저] (없으면 null)
+  // 커서는 이 페이지에서 가장 오래된 기록의 created, 페이지가 limit 보다 적으면 끝이다.
+  // 인사말 · 캐릭터 이름 · 표정 그림은 방 화면 HTML의 __NEXT_DATA__ 에 있다. 글의 {{user}} · {{char}} 는 이름으로 바꾼다.
+  // 표정(emotion)은 그림 ID다. 그림을 찾으면 답 맨 앞 그림 단락으로 둔다.
+  const ROFAN_PAGE = 100;
+  function rofanSetup(page) {
+    const data = String(page ?? '').match(/<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+    let props = null;
+    try { props = JSON.parse(data ?? 'null')?.props?.pageProps; } catch {}
+    const chat = props?.oriChatData && typeof props.oriChatData === 'object' ? props.oriChatData : {};
+    const text = value => typeof value === 'string' ? value : '';
+    const assets = new Map();
+    for (const asset of Array.isArray(props?.botAssets) ? props.botAssets : []) {
+      if (asset?.asset_id !== null && asset?.asset_id !== undefined && typeof asset.image === 'string') {
+        assets.set(String(asset.asset_id), { image: asset.image, name: text(asset.emotion) });
+      }
+    }
+    return { char: text(chat.char), user: text(chat.user), greeting: text(chat.first_message), assets };
+  }
+  const rofanFill = (value, setup) => (typeof value === 'string' ? value : '')
+    .replace(/\{\{\s*(user|char)\s*\}\}/gi, (whole, who) => setup?.[who.toLowerCase()]?.trim() ? setup[who.toLowerCase()] : whole);
+  function rofanRows(logs, setup) {
+    const list = (Array.isArray(logs) ? logs : []).filter(log => log && log.log_id !== null && log.log_id !== undefined)
+      .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')));
+    const last = (Array.isArray(logs) ? logs.length : 0) < ROFAN_PAGE;
+    const rows = [];
+    if (last && setup?.greeting?.trim()) rows.push({ _id: 'greeting', groupId: 'greeting', role: 'assistant', content: rofanFill(setup.greeting, setup) });
+    for (const log of list) {
+      const key = String(log.log_id);
+      const user = rofanFill(log.user_chat, setup);
+      if (user.trim()) rows.push({ _id: key + ':user', groupId: key, role: 'user', content: user });
+      const parts = [];
+      const picture = setup?.assets?.get?.(String(log.emotion));
+      if (picture && imageDestination(picture.image)) parts.push('![' + picture.name.replace(/[\[\]\r\n]/g, '') + '](' + picture.image + ')');
+      const answer = rofanFill(log.bot_chat, setup);
+      if (answer.trim()) parts.push(answer);
+      if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n') });
+    }
+    const oldest = list[0]?.created;
+    return { messages: rows.reverse(), nextCursor: last || !oldest ? null : String(oldest) };
   }
   // @@TEXT_END
 
-  const group = '[data-message-group-id]';
-  const roomId = () => location.pathname.match(/^\/stories\/[\w-]+\/episodes\/([\w-]+)\/?$/)?.[1];
+  // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
+  const PLAITOON = /(?:^|\.)plaitoon\.com$/.test(location.hostname);
+  const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
+  const CAVEDUCK = /(?:^|\.)caveduck\.io$/.test(location.hostname);
+  const ROFAN = /(?:^|\.)rofan\.ai$/.test(location.hostname);
+  const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK || ROFAN;   // 저장 버튼을 머리글에 두는 곳
+  const TURN_BUBBLE = TEAPOT || CAVEDUCK || ROFAN;              // 말풍선 하나 = 턴 하나(유저 + AI)
+  const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]'
+    : CAVEDUCK ? 'div[id^="chat-message-"]' : ROFAN ? 'div[data-turn="true"]' : '[data-message-group-id]';
+  // 로판AI 말풍선에는 ID 속성이 없다. 화면(React)이 말풍선에 붙인 key 가 기록 ID(log_id)다.
+  function rofanKey(el) {
+    const name = Object.keys(el).find(key => key.startsWith('__reactFiber$'));
+    let fiber = name ? el[name] : null;
+    for (let depth = 0; fiber && depth < 4; depth++, fiber = fiber.return) {
+      if (typeof fiber.key === 'string' && fiber.key) return fiber.key;
+    }
+    return undefined;
+  }
+  // 말풍선 → 원문 ID. 플레이툰은 말풍선 id 가 message-<메시지 ID>, 티팟은 data-message-id 가 턴 ID(인사말은 start-…),
+  // 케이브덕은 id 가 chat-message-<대화 ID>다.
+  const groupKey = el => !el ? undefined : PLAITOON ? el.id.slice('message-'.length)
+    : TEAPOT ? el.dataset.messageId : CAVEDUCK ? el.id.slice('chat-message-'.length)
+    : ROFAN ? rofanKey(el) : el.dataset.messageGroupId;
+  const roomId = () => PLAITOON
+    ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?rooms\/([\w-]+)\/?$/i)?.[1]
+    : TEAPOT || ROFAN ? location.pathname.match(/^\/chat\/([\w-]+)\/?$/)?.[1]
+    : CAVEDUCK ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?talk\/([\w-]+)\/?$/i)?.[1]
+    : location.pathname.match(/^\/stories\/[\w-]+\/episodes\/([\w-]+)\/?$/)?.[1];
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const host = document.createElement('div');
   const ui = host.attachShadow({ mode: 'open' });
-  const cleanerLabels = {
-    images: '이미지 마크다운·태그 제거',
-    ooc: 'OOC 제거',
-    urls: '단독 URL 줄 제거',
-    comments: 'HTML·마크다운 주석 제거',
-    context: '숨김 컨텍스트 블록 제거 (RP 매니저 등)',
-    blanks: '연속 빈 줄 정리'
-  };
-  const repairLabels = {
-    join: '끊긴 이어쓰기 함께 저장',
-    images: '잘린 이미지 링크 복구',
-    fences: '열린 코드블록 닫기 (MD)',
-    inline: '열린 대사 따옴표·강조 닫기 (MD)'
-  };
+  // 스위치 이름 → 문장 키. 문장은 I18N에 있다.
+  const cleanerLabels = { images: 'clean.images', ooc: 'clean.ooc', urls: 'clean.urls', comments: 'clean.comments',
+    context: 'clean.context', blanks: 'clean.blanks' };
+  const repairLabels = { join: 'repair.join', images: 'repair.images', fences: 'repair.fences', inline: 'repair.inline' };
   const cleanerKey = 'chirona.turnExport.cleaner';
   let cleaner = {};
   try { cleaner = JSON.parse(localStorage.getItem(cleanerKey)) || {}; } catch {}
+
+  // 언어: 고른 값(자동이 기본)과 브라우저 언어. 브라우저 언어는 보통 운영체제 언어를 따른다.
+  const langKey = 'chirona.turnExport.lang';
+  let langChoice = 'auto';
+  try { langChoice = localStorage.getItem(langKey) || 'auto'; } catch {}
+  const browserLangs = () => navigator.languages?.length ? navigator.languages : [navigator.language];
+  let lang = pickLang(langChoice, browserLangs());
+  const t = (key, vars) => tr(lang, key, vars);
 
   const ICON_DOC = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg>';
   const ICON_X = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -841,7 +1443,9 @@ ${transcript}
       background-repeat:no-repeat;animation:slide 1.1s linear infinite}
     @keyframes slide{from{background-position:-50% 0}to{background-position:150% 0}}
     @media (prefers-reduced-motion:reduce){section.busy::before{animation:none;background:var(--accent)}}
-    header{display:flex;align-items:center;justify-content:space-between;margin:-4px -4px 10px 0}
+    header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-4px -4px 10px 0}
+    header b{flex:1;min-width:0}
+    select#lang{height:28px;max-width:112px;padding:0 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px;color:var(--muted)}
     header b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:-.01em}
     header b svg{color:var(--accent)}
     button,input,select{font:inherit;color:inherit}
@@ -874,7 +1478,7 @@ ${transcript}
     .field:focus-within{outline:2px solid var(--ring);outline-offset:1px}
     .field span{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
     .field input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;outline:none;font-size:14px;color:var(--text)}
-    .field.grow{flex:1}.field.turn{width:76px;flex:none}
+    .field.grow{flex:1}.field.turn{width:auto;flex:none}.field.turn input{width:2.6em;flex:none}
     #html-options{margin-top:.55rem}
     input[type=search]{width:100%;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);
       border-radius:10px;background:var(--bg);color:var(--text);font-size:14px}
@@ -896,32 +1500,35 @@ ${transcript}
     #status:empty{display:none}
     @media (pointer:coarse){.field input,input[type=search]{font-size:16px}button,.field{min-height:40px;height:auto}}
   </style>
-  <section hidden aria-label="크랙 로그 저장">
-    <header><b>${ICON_DOC}로그 저장</b><button id="close" class="icon" aria-label="닫기" title="닫기">${ICON_X}</button></header>
-    <div class="seg" role="radiogroup" aria-label="파일 형식">
+  <section hidden data-i18n-aria="panel.aria">
+    <header><b>${ICON_DOC}<span data-i18n="panel.title"></span></b>
+      <select id="lang" data-i18n-aria="lang.aria"><option value="auto"></option>${LANGS.map(code =>
+        '<option value="' + code + '">' + LANG_NAMES[code] + '</option>').join('')}</select>
+      <button id="close" class="icon" data-i18n-aria="close" data-i18n-title="close">${ICON_X}</button></header>
+    <div class="seg" role="radiogroup" data-i18n-aria="format.aria">
       <label><input type="radio" name="format" value="md" checked><span>MD</span></label>
       <label><input type="radio" name="format" value="html"><span>HTML</span></label>
       <label><input type="radio" name="format" value="txt"><span>TXT</span></label>
     </div>
     <div id="html-options" hidden>
-      <label class="field"><span>내 캐릭터명</span><input id="html-character" type="text" maxlength="80" placeholder="비워 두면 유저" autocomplete="off"></label>
+      <label class="field"><span data-i18n="name.label"></span><input id="html-character" type="text" maxlength="80" data-i18n-ph="name.ph" autocomplete="off"></label>
     </div>
-    <button id="all" class="primary wide">방 전체 저장</button>
-    <div class="group"><h3>체크한 말풍선부터</h3><div class="row">
-      <p id="anchor" class="anchor"></p><button id="from" type="button" aria-label="체크한 말풍선부터 저장">저장</button></div></div>
-    <div class="group"><h3>체크한 말풍선까지</h3><div class="row">
-      <p id="end-anchor" class="anchor"></p><button id="clear-end" type="button" aria-label="종료점 체크 해제">해제</button></div></div>
-    <div class="group"><h3>HUD 턴부터</h3><div class="row">
-      <label class="field grow" title="비워 두면 자동으로 찾아. 직접 지정하려면 턴 자리에 0 또는 {턴}을 넣어 줘."><span>양식</span><input id="hud" type="text" placeholder="자동 / T(0)" aria-label="HUD 양식"></label>
-      <label class="field turn"><span>턴</span><input id="number" type="text" inputmode="numeric" placeholder="82" aria-label="턴 숫자"></label>
-      <button id="byTurn" type="button" aria-label="이 HUD 턴부터 저장">저장</button></div></div>
-    <details id="search"><summary>목록에서 시작점 찾기</summary><input id="query" type="search" placeholder="본문 또는 #83" aria-label="메시지 검색"><select id="choices" size="5" aria-label="시작 메시지"></select></details>
-    <details id="cleaner" class="switches"><summary>내보내기 정리</summary>
+    <button id="all" class="primary wide"></button>
+    <div class="group"><h3 data-i18n="from.title"></h3><div class="row">
+      <p id="anchor" class="anchor"></p><button id="from" type="button" data-i18n="save" data-i18n-aria="from.aria"></button></div></div>
+    <div class="group"><h3 data-i18n="end.title"></h3><div class="row">
+      <p id="end-anchor" class="anchor"></p><button id="clear-end" type="button" data-i18n="end.clear" data-i18n-aria="end.clear.aria"></button></div></div>
+    <div class="group"><h3 data-i18n="hud.title"></h3><div class="row">
+      <label class="field grow" data-i18n-title="hud.hint"><span data-i18n="hud.label"></span><input id="hud" type="text" data-i18n-ph="hud.ph" data-i18n-aria="hud.aria"></label>
+      <label class="field turn"><span data-i18n="turn.label"></span><input id="number" type="text" inputmode="numeric" placeholder="82" data-i18n-aria="turn.aria"></label>
+      <button id="byTurn" type="button" data-i18n="save" data-i18n-aria="turn.save.aria"></button></div></div>
+    <details id="search"><summary data-i18n="search.summary"></summary><input id="query" type="search" data-i18n-ph="search.ph" data-i18n-aria="search.aria"><select id="choices" size="5" data-i18n-aria="choices.aria"></select></details>
+    <details id="cleaner" class="switches"><summary data-i18n="clean.summary"></summary>
     ${Object.entries(cleanerLabels).map(([key, label]) =>
-      '<label><input type="checkbox" id="clean-' + key + '">' + label + '</label>').join('')}</details>
-    <details id="repair" class="switches"><summary>출력이 끊긴 구간 복구</summary>
+      '<label><input type="checkbox" id="clean-' + key + '"><span data-i18n="' + label + '"></span></label>').join('')}</details>
+    <details id="repair" class="switches"><summary data-i18n="repair.summary"></summary>
     ${Object.entries(repairLabels).map(([key, label]) =>
-      '<label><input type="checkbox" id="repair-' + key + '">' + label + '</label>').join('')}</details>
+      '<label><input type="checkbox" id="repair-' + key + '"><span data-i18n="' + label + '"></span></label>').join('')}</details>
     <small id="status" role="status"></small>
   </section>`;
   const $ = selector => ui.querySelector(selector);
@@ -970,14 +1577,17 @@ ${transcript}
   dock.type = 'button';
   dock.className = 'px-2.5 py-[18px] box-content h-4 flex items-center space-x-2 w-auto text-left cursor-pointer';
   dock.style.cssText = 'display:flex;width:100%;box-sizing:border-box;height:52px';
-  dock.innerHTML = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--icon_secondary,currentColor)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg><span class="whitespace-nowrap overflow-hidden text-ellipsis typo-text-sm_leading-none_medium">턴 체크 로그 저장</span>`;
+  dock.innerHTML = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--icon_secondary,currentColor)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg><span class="whitespace-nowrap overflow-hidden text-ellipsis typo-text-sm_leading-none_medium"></span>`;
   const plus = document.createElement('button');
   plus.type = 'button';
   plus.textContent = '+';
-  plus.title = '턴 체크 로그 저장';
-  plus.setAttribute('aria-label', '턴 체크 로그 저장');
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
+  if (HEADER_SITE) {
+    plus.innerHTML = '<span aria-hidden="true" style="display:inline-block;width:20px;font:500 20px/20px Georgia,\'Times New Roman\',serif;text-align:center">ψ</span>';
+    $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : TEAPOT ? 'panel.aria.teapot'
+      : CAVEDUCK ? 'panel.aria.caveduck' : 'panel.aria.rofan';
+  }
   document.body.append(host);
   let position = 'side';
   let panelAnchor = null;
@@ -988,8 +1598,36 @@ ${transcript}
       (!el.checkVisibility || el.checkVisibility({opacityProperty:true, visibilityProperty:true}));
   }
 
+  // 플레이툰: 머리글 오른쪽 '대화 검색' 버튼 앞에 둔다. 영어 화면 등에서 이름이 달라도 돋보기 그림으로 찾는다.
+  // 티팟: 머리글 오른쪽 '채팅 설정'(톱니) 버튼 앞에 둔다. 케이브덕: 머리글 오른쪽 '설정'(톱니) 버튼 앞에 둔다.
+  // 로판AI: 머리글 오른쪽 회색 그림 버튼 두 개 중 앞의 것 앞에 둔다.
+  const plaitoonSearch = 'button[aria-label="대화 검색"], button:has(> svg.lucide-search)';
+  const teapotSettings = 'header button[aria-label="채팅 설정"], header button[aria-label="Chat settings"]';
+  const caveduckSettings = 'header button:has(svg.lucide-settings)';
+  const rofanTools = 'header button:has(> svg.text-gray-300)';
+  function placeHeader() {
+    if (dock.parentElement) dock.remove();
+    let search = null;
+    try {
+      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : CAVEDUCK ? caveduckSettings
+        : ROFAN ? rofanTools : plaitoonSearch))
+        .find(el => inLayout(el) && el.getBoundingClientRect().top < innerHeight / 3);
+    } catch {}
+    if (search) {
+      if (search.previousElementSibling !== plus) search.before(plus);
+      if (plus.className !== search.className) plus.className = search.className;
+    } else if (plus.parentElement !== document.body) document.body.append(plus);
+    const style = search ? 'display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;cursor:pointer'
+      : 'position:fixed;right:8px;bottom:16vh;z-index:2147483599;width:36px;height:36px;border-radius:999px;' +
+        'display:inline-flex;align-items:center;justify-content:center;border:1px solid #8886;background:#fff2;color:inherit;cursor:pointer';
+    if ((plus.getAttribute('style') || '') !== style) plus.setAttribute('style', style);
+    panelAnchor = plus;
+    positionPanel();
+  }
+
   function place() {
     if (!room) return;
+    if (HEADER_SITE) { placeHeader(); return; }
     const visible = selector => Array.from(document.querySelectorAll(selector)).find(inLayout);
     // Insert before a native settings row so other addons can still insert after User Note.
     const settings = Array.from(document.querySelectorAll('div[role="button"]'));
@@ -1023,13 +1661,33 @@ ${transcript}
     const rect = panelAnchor.getBoundingClientRect();
     const panel = $('section').getBoundingClientRect();
     const x = panelAnchor === dock ? rect.left - panel.width - 6 : rect.left;
-    const y = panelAnchor === dock ? rect.top : rect.top - panel.height - 6;
+    let y = panelAnchor === dock ? rect.top : rect.top - panel.height - 6;
+    // 버튼이 화면 위쪽(플레이툰 · 티팟 · 케이브덕 머리글)에 있으면 위로 펼 자리가 없다 → 아래로 편다.
+    if (panelAnchor !== dock && y < 4 && rect.bottom + 6 + panel.height <= innerHeight) y = rect.bottom + 6;
     host.style.left = Math.max(4, Math.min(x, innerWidth - panel.width - 4)) + 'px';
     host.style.top = Math.max(4, Math.min(y, innerHeight - panel.height - 4)) + 'px';
     host.style.bottom = 'auto';
   }
   let room, start = null, end = null, list = [], busy = false, generation = 0;
   const message = text => { $('#status').textContent = text; };
+
+  // 화면 글자를 지금 언어로. 말풍선에 붙인 체크 칸은 떼었다가 다시 붙인다(체크 상태는 start/end에서 되살아난다).
+  function applyLang() {
+    lang = pickLang(langChoice, browserLangs());
+    $('section').lang = tr(lang, 'html.lang');
+    ui.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    ui.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    ui.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+    ui.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+    $('#lang').value = langChoice;
+    $('#lang').options[0].textContent = t('lang.auto') + ' · ' + LANG_NAMES[pickLang('auto', browserLangs())];
+    dock.lastElementChild.textContent = t('app.name');
+    plus.title = t('app.name');
+    plus.setAttribute('aria-label', t('app.name'));
+    document.querySelectorAll('[data-ctlog-controls]').forEach(el => el.remove());
+    decorate();
+    update();
+  }
 
   function loadHUD(id) {
     let saved;
@@ -1049,9 +1707,136 @@ ${transcript}
     update();
   }
 
+  // 플레이툰: 화면이 쓰는 서버 액션을 같은 방식으로 부른다. 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
+  let plaitoonCache = null;   // { room, action, assets }
+  async function plaitoonRequest(url, init, timeoutKey = 'err.p.timeout') {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 30000);
+    try { return await fetch(url, { credentials: 'same-origin', ...init, signal: abort.signal }); }
+    catch (error) { throw Error(t(error?.name === 'AbortError' ? timeoutKey : 'err.network')); }
+    finally { clearTimeout(timer); }
+  }
+  async function plaitoonSetup(id, fresh) {
+    if (!fresh && plaitoonCache?.room === id) return plaitoonCache;
+    const response = await plaitoonRequest(location.pathname);
+    if (!response.ok) throw Error(t('err.p.status', { n: response.status }));
+    const page = await response.text();
+    const sources = new Set();
+    for (const m of page.matchAll(/<script\b[^>]*?\ssrc="([^"]+)"/g)) sources.add(m[1].replace(/&amp;/g, '&'));
+    document.querySelectorAll('script[src]').forEach(el => sources.add(el.getAttribute('src')));
+    performance.getEntriesByType?.('resource').forEach(entry => sources.add(entry.name));
+    const chunks = [...sources].map(src => { try { return new URL(src, location.href); } catch { return null; } })
+      .filter(url => url && url.origin === location.origin && /^\/_next\/static\/chunks\/.+\.js$/.test(url.pathname));
+    // 방 화면 청크에 있다. 못 찾으면 나머지 청크도 본다.
+    chunks.sort((a, b) => /\/rooms\//.test(decodeURIComponent(b.pathname)) - /\/rooms\//.test(decodeURIComponent(a.pathname)));
+    let action = null;
+    for (const url of chunks.slice(0, 80)) {
+      const code = await plaitoonRequest(url.href).then(r => r.ok ? r.text() : '', () => '');
+      if ((action = plaitoonAction(code))) break;
+    }
+    if (!action) throw Error(t('err.p.action'));
+    plaitoonCache = { room: id, action, assets: plaitoonAssets(page) };
+    return plaitoonCache;
+  }
+  async function plaitoonPage(id, cursor) {
+    for (let attempt = 0; ; attempt++) {
+      const setup = await plaitoonSetup(id, attempt > 0);
+      const response = await plaitoonRequest(location.pathname, {
+        method: 'POST',
+        headers: { Accept: 'text/x-component', 'Next-Action': setup.action, 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify([id, cursor || null, PLAITOON_PAGE])
+      });
+      const list = response.status === 200 ? parseFlight(await response.text()) : null;
+      // 사이트가 새로 배포되면 옛 액션 ID가 안 듣는다. 한 번만 다시 찾는다.
+      if (!Array.isArray(list) && attempt === 0) continue;
+      if (response.status !== 200) throw Error(t('err.p.status', { n: response.status }));
+      if (!Array.isArray(list)) throw Error(t('err.p.format'));
+      return plaitoonRows(list, setup.assets, PLAITOON_PAGE);
+    }
+  }
+
+  // 티팟: 화면과 같은 API를 부른다. 로그인 토큰은 화면(Firebase)이 브라우저 저장소에 둔 것을 그때그때 읽어
+  // 요청 머리에만 쓴다 — 어디에도 적거나 보내지 않는다. 화면이 열려 있는 동안 Firebase가 알아서 새로 받아 둔다.
+  async function teapotToken() {
+    let db;
+    try {
+      db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('firebaseLocalStorageDb');
+        open.onupgradeneeded = () => open.transaction.abort();   // 없으면 새로 만들지 않는다
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      const rows = await new Promise((resolve, reject) => {
+        const get = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll();
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+      const user = rows.map(row => row?.value).find(value => typeof value?.stsTokenManager?.accessToken === 'string');
+      if (user) return user.stsTokenManager;
+    } catch {} finally { db?.close(); }
+    throw Error(t('err.t.login'));
+  }
+  async function teapotGet(path) {
+    const session = await teapotToken();
+    if (session.expirationTime && session.expirationTime < Date.now()) throw Error(t('err.t.expired'));
+    const response = await plaitoonRequest('https://api.teapotchat.com/v1/chat/chats/' + path,
+      { credentials: 'omit', headers: { Authorization: 'Bearer ' + session.accessToken } }, 'err.t.timeout');
+    if (response.status === 401) throw Error(t('err.t.expired'));
+    if (response.status !== 200) throw Error(t('err.t.status', { n: response.status }));
+    try { return await response.json(); } catch { throw Error(t('err.t.format')); }
+  }
+  let teapotCache = null;   // { room, meta }
+  async function teapotPage(id, cursor) {
+    const room = encodeURIComponent(id);
+    if (teapotCache?.room !== id) teapotCache = { room: id, meta: await teapotGet(room + '?include_deleted=true') };
+    const query = '?limit=' + TEAPOT_PAGE + (cursor ? '&before_index=' + encodeURIComponent(cursor) : '');
+    const page = await teapotGet(room + '/messages' + query);
+    if (!Array.isArray(page?.messages)) throw Error(t('err.t.format'));
+    return teapotRows(page, teapotCache.meta);
+  }
+
+  // 케이브덕: 같은 사이트 API라 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
+  async function caveduckPage(id, cursor) {
+    const query = '?page_size=' + CAVEDUCK_PAGE + (cursor ? '&chat_id=' + encodeURIComponent(cursor) : '');
+    const response = await plaitoonRequest('/api/chat/sessions/' + encodeURIComponent(id) + '/chats' + query,
+      { headers: { Accept: 'application/json' } }, 'err.c.timeout');
+    if (response.status === 401 || response.status === 403) throw Error(t('err.c.login'));
+    if (response.status !== 200) throw Error(t('err.c.status', { n: response.status }));
+    let page;
+    try { page = await response.json(); } catch { throw Error(t('err.c.format')); }
+    if (!Array.isArray(page?.chats)) throw Error(t('err.c.format'));
+    return caveduckRows(page);
+  }
+
+  // 로판AI: 같은 사이트 API라 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
+  // 인사말 · 이름 · 표정 그림은 방 화면 HTML에서 한 번만 읽는다. 화면 안 다른 값은 쓰지 않고 버린다.
+  let rofanCache = null;   // { room, setup }
+  async function rofanPage(id, cursor) {
+    if (rofanCache?.room !== id) {
+      const response = await plaitoonRequest('/chat/' + encodeURIComponent(id), { headers: { Accept: 'text/html' } }, 'err.r.timeout');
+      const setup = rofanSetup(response.ok ? await response.text() : '');
+      rofanCache = { room: id, setup };
+    }
+    const response = await plaitoonRequest('/api/chat/GetChatLogs', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId: id, beforeTimestamp: cursor || null, limit: ROFAN_PAGE })
+    }, 'err.r.timeout');
+    if (response.status === 401 || response.status === 403) throw Error(t('err.r.login'));
+    if (response.status !== 200) throw Error(t('err.r.status', { n: response.status }));
+    let logs;
+    try { logs = await response.json(); } catch { throw Error(t('err.r.format')); }
+    if (logs !== null && !Array.isArray(logs)) throw Error(t('err.r.format'));
+    return rofanRows(logs, rofanCache.setup);
+  }
+
   function requestPage(id, cursor) {
+    if (PLAITOON) return plaitoonPage(id, cursor);
+    if (TEAPOT) return teapotPage(id, cursor);
+    if (CAVEDUCK) return caveduckPage(id, cursor);
+    if (ROFAN) return rofanPage(id, cursor);
     const cookie = document.cookie.split(/;\s*/).find(c => c.startsWith('access_token='));
-    if (!cookie) throw Error('크랙 로그인 후 다시 열어 줘.');
+    if (!cookie) throw Error(t('err.login'));
     const url = new URL('https://crack-api.wrtn.ai/crack-gen/v3/chats/' + encodeURIComponent(id) + '/messages');
     url.searchParams.set('limit', '300');
     if (cursor) url.searchParams.set('cursor', cursor);
@@ -1059,15 +1844,15 @@ ${transcript}
       method: 'GET', url: url.href, timeout: 30000, redirect: 'error',
       headers: { Authorization: 'Bearer ' + decodeURIComponent(cookie.slice(13)), platform: 'web' },
       onload(r) {
-        if (r.status !== 200) return reject(Error('크랙 응답 ' + r.status + ' · 잠시 뒤 다시 시도해 줘.'));
+        if (r.status !== 200) return reject(Error(t('err.status', { n: r.status })));
         try {
           const page = JSON.parse(r.responseText).data;
           if (!Array.isArray(page?.messages)) throw Error();
           resolve(page);
-        } catch { reject(Error('메시지 응답 형식을 확인할 수 없어.')); }
+        } catch { reject(Error(t('err.format'))); }
       },
-      onerror: () => reject(Error('메시지를 불러오지 못했어. 연결을 확인해 줘.')),
-      ontimeout: () => reject(Error('크랙 응답 시간이 초과됐어. 다시 시도해 줘.'))
+      onerror: () => reject(Error(t('err.network'))),
+      ontimeout: () => reject(Error(t('err.timeout')))
     }));
   }
 
@@ -1080,11 +1865,11 @@ ${transcript}
       let page;
       try { page = await requestPage(id, cursor); }
       catch (error) {
-        throw Error(rows.length ? rows.length.toLocaleString() + '개 읽은 뒤 중단 · ' + error.message : error.message);
+        throw Error(rows.length ? t('err.partial', { n: rows.length.toLocaleString(), msg: error.message }) : error.message);
       }
       active();
       for (const m of page.messages) {
-        if (!m?._id) throw Error('식별자가 없는 메시지가 있어 저장을 중단했어.');
+        if (!m?._id) throw Error(t('err.noId'));
         if (seen.has(m._id)) continue;
         seen.add(m._id);
         const body = content(m.content);
@@ -1100,17 +1885,24 @@ ${transcript}
           continuation = row;
         }
       }
-      message(rows.length.toLocaleString() + '개 읽는 중…');
+      message(t('readingN', { n: rows.length.toLocaleString() }));
       cursor = page.nextCursor;
-      if (cursor && cursors.has(cursor)) throw Error('같은 페이지가 반복돼 저장을 중단했어.');
+      if (cursor && cursors.has(cursor)) throw Error(t('err.loop'));
       if (cursor) { cursors.add(cursor); await pause(300); }
     } while (cursor);
-    if (!rows.length) throw Error('이 방에 저장할 메시지가 없어.');
+    if (!rows.length) throw Error(t('err.noMessages'));
     return rows.reverse();
   }
 
   function findStart(rows, anchor, useGroupEnd = false) {
     if (anchor.id) return rows.findIndex(r => r.id === anchor.id);
+    if (anchor.turn) {
+      const at = rows.findIndex(r => r.groupId === anchor.groupId);
+      if (at < 0 || !useGroupEnd) return at;
+      let last = at;
+      while (rows[last + 1]?.groupId === anchor.groupId) last++;
+      return last;
+    }
     const byId = rows.filter(r => r.groupId === anchor.groupId || r.id === anchor.groupId);
     if (byId.length === 1) return rows.indexOf(byId[0]);
     const key = visibleText(anchor.body);
@@ -1128,12 +1920,40 @@ ${transcript}
   function findEndBoundary(rows, startIndex, selection) {
     if (!selection) return rows.length;
     const endIndex = findStart(rows, selection, true);
-    if (endIndex < 0) throw Error('종료 말풍선과 원문을 연결할 수 없어. 여기까지 체크를 다시 해 줘.');
-    if (endIndex < startIndex) throw Error('종료 말풍선이 시작 말풍선보다 앞에 있어. 체크 순서를 확인해 줘.');
+    if (endIndex < 0) throw Error(t('err.endLink'));
+    if (endIndex < startIndex) throw Error(t('err.endBefore'));
     return endIndex + 1; // slice의 끝은 제외되므로 체크한 메시지까지 포함한다.
   }
 
   function exportTitle() {
+    if (PLAITOON) {
+      // 화면 폭에 따라 머리글이 둘(모바일 · 넓은 화면)이고 하나는 숨어 있다. 글이 있는 첫 제목을 쓴다.
+      for (const heading of document.querySelectorAll('h1')) {
+        const title = heading.textContent.trim();
+        if (title) return title;
+      }
+      return t('title.plaitoon');
+    }
+    if (TEAPOT) {
+      // 방 이름이 따로 있으면 그것, 아니면 머리글의 캐릭터 이름.
+      const name = teapotCache?.room === room && typeof teapotCache.meta?.chat_name === 'string' ? teapotCache.meta.chat_name.trim() : '';
+      return name || document.querySelector('header h1')?.textContent.trim() || t('title.teapot');
+    }
+    if (CAVEDUCK) {
+      // 머리글 왼쪽, 그림 없이 글만 있는 버튼이 캐릭터 이름이다.
+      for (const button of document.querySelectorAll('header button')) {
+        const title = button.querySelector('svg') ? '' : button.textContent.trim();
+        if (title) return title;
+      }
+      return t('title.caveduck');
+    }
+    if (ROFAN) {
+      // 화면 제목은 '<캐릭터> x <내 이름> | 로판 AI' 꼴이다. 캐릭터 이름을 쓴다.
+      const name = rofanCache?.room === room ? rofanCache.setup.char.trim() : '';
+      const head = document.title.replace(/\s*\|[^|]*$/, '');
+      const cut = head.lastIndexOf(' x ');
+      return name || (cut > 0 ? head.slice(0, cut) : head).trim() || t('title.rofan');
+    }
     // Match the current room even when its header is still updating after navigation.
     const path = location.pathname.replace(/\/$/, '');
     for (const link of document.querySelectorAll('a[class*="chat-list-item"]')) {
@@ -1147,7 +1967,7 @@ ${transcript}
     const header = document.querySelector('[class*="group/header"]');
     return header?.querySelector('button > .crt-title')?.textContent.trim()
       || header?.querySelector('button > span.line-clamp-1')?.textContent.trim()
-      || document.title.trim() || '크랙';
+      || document.title.trim() || t('title.fallback');
   }
 
   function download(rows, format, range, matchHUD, repair, characterName) {
@@ -1156,7 +1976,7 @@ ${transcript}
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const mime = { md:'text/markdown', html:'text/html', txt:'text/plain' }[format];
     const stats = {};
-    const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName)], {type: mime + ';charset=utf-8'}));
+    const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
     a.href = url;
     a.download = [name, room.slice(-6), range, stamp].join('_') + '.' + format;
@@ -1166,20 +1986,20 @@ ${transcript}
   }
 
   function update() {
-    $('#anchor').textContent = start ? '시작 · ' + start.preview : '시작할 말풍선에 체크해 줘.';
+    $('#anchor').textContent = start ? t('anchor.set', { preview: start.preview }) : t('anchor.none');
     $('#anchor').classList.toggle('set', !!start);
-    $('#end-anchor').textContent = end ? '끝 · ' + end.preview : '종료점 미선택 · 방 끝까지';
+    $('#end-anchor').textContent = end ? t('end.set', { preview: end.preview }) : t('end.none');
     $('#end-anchor').classList.toggle('set', !!end);
     $('#clear-end').disabled = busy || !end;
     $('#html-character').disabled = busy;
     $('section').classList.toggle('busy', busy);
     $('#from').disabled = busy || !start;
-    $('#all').textContent = end ? '방 처음부터 체크한 곳까지 저장' : '방 전체 저장';
+    $('#all').textContent = end ? t('all.toEnd') : t('all');
     $('#all').disabled = $('#choices').disabled = busy;
     $('#byTurn').disabled = busy || !$('#number').value.trim();
     document.querySelectorAll('label[data-ctlog]').forEach(el => {
       const selection = el.dataset.ctlog === 'end' ? end : start;
-      el.firstChild.checked = selection?.groupId === el.closest(group)?.dataset.messageGroupId;
+      el.firstChild.checked = selection?.groupId === groupKey(el.closest(group));
       el.firstChild.disabled = busy;
     });
   }
@@ -1187,14 +2007,15 @@ ${transcript}
   function decorate() {
     if (!room || $('section').hidden) return;
     document.querySelectorAll(group).forEach(el => {
-      if (el.querySelector('[data-ctlog-controls]')) return;
+      const key = groupKey(el);
+      if (!key || el.querySelector('[data-ctlog-controls]')) return;
       const controls = document.createElement('div');
       controls.dataset.ctlogControls = '';
       controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px';
-      for (const [edge, title] of [['start', '여기서부터'], ['end', '여기까지']]) {
+      for (const [edge, title] of [['start', t('mark.start')], ['end', t('mark.end')]]) {
         const box = document.createElement('input'), tag = document.createElement('label');
         box.type = 'checkbox'; tag.dataset.ctlog = edge;
-        box.checked = (edge === 'end' ? end : start)?.groupId === el.dataset.messageGroupId;
+        box.checked = (edge === 'end' ? end : start)?.groupId === key;
         box.disabled = busy;
         box.style.cssText = 'margin:0;width:14px;height:14px;accent-color:#6c5ce7;cursor:pointer';
         tag.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;' +
@@ -1203,9 +2024,17 @@ ${transcript}
         tag.append(box, title);
         tag.onclick = event => event.stopPropagation();
         box.onchange = () => {
-          const body = box.checked ? el.querySelector('.wrtn-markdown')?.innerText || '' : '';
+          const body = !box.checked ? '' : PLAITOON
+            ? Array.from(el.querySelectorAll('.markdown-container'), part => part.innerText).join('\n')
+            : TEAPOT ? (el.querySelector('[data-capture-speaker="llm"]') || el).innerText
+            : CAVEDUCK ? el.innerText
+            : ROFAN ? (el.lastElementChild || el).innerText
+            : el.querySelector('.wrtn-markdown')?.innerText || '';
+          // 플레이툰 말풍선은 원문 ID를 그대로 갖고 있어 본문 대조 없이 바로 찾는다.
+          // 티팟 · 케이브덕 말풍선 하나 = 턴 하나(유저 + AI). 시작은 그 턴의 첫 메시지, 끝은 마지막 메시지다.
           const selected = box.checked ? {
-            groupId: el.dataset.messageGroupId, body, preview: body.trim().slice(0, 60) || '선택한 메시지'
+            ...(PLAITOON ? { id: key } : TURN_BUBBLE ? { turn: true } : {}), groupId: key, body,
+            preview: body.trim().slice(0, 60) || t('preview.fallback')
           } : null;
           if (edge === 'end') end = selected;
           else {
@@ -1231,9 +2060,9 @@ ${transcript}
       return row.hudLabel?.toLowerCase() === query || searchText.get(row).includes(query);
     });
     $('#choices').replaceChildren(...matches.slice(-100).reverse().map(r =>
-      new Option(label(r) + ' · ' + r.body.replace(/\s+/g, ' ').slice(0, 85), r.id)));
+      new Option(label(r, lang) + ' · ' + r.body.replace(/\s+/g, ' ').slice(0, 85), r.id)));
     $('#choices').value = start?.id || '';
-    message(matches.length + '개 일치 · 최근 100개까지 표시');
+    message(t('search.count', { n: matches.length }));
   }
 
   async function run(action) {
@@ -1248,11 +2077,11 @@ ${transcript}
     const numText = normalizeHUD($('#number').value);
     const number = Number(numText);
     if (action === 'turn' && ((template && template !== '#0' && !matchHUD) || !/^\d+$/.test(numText) || !Number.isSafeInteger(number))) {
-      message('HUD 양식에는 턴 자리의 0 또는 {턴}, 턴 숫자에는 0 이상의 정수를 적어 줘.');
+      message(t('err.hudInput'));
       return;
     }
-    const active = () => { if (id !== roomId() || generation !== version) throw Error('방이 바뀌었어.'); };
-    busy = true; update(); message('메시지 읽는 중…');
+    const active = () => { if (id !== roomId() || generation !== version) throw Error(t('err.roomChanged')); };
+    busy = true; update(); message(t('reading'));
     try {
       const stopId = action === 'from' && !endSelection ? anchor?.id : null;
       const rowsRead = await history(id, active, matchHUD, stopId, repair);
@@ -1262,10 +2091,10 @@ ${transcript}
       let index = 0, named = null;
       if (action === 'turn') {
         const matches = rowsRead.filter(r => r.role === 'AI' && r.hudTurn === number);
-        if (!matches.length) throw Error('입력한 HUD 양식으로 ' + number + '턴을 찾지 못했어.');
+        if (!matches.length) throw Error(t('err.turnNotFound', { n: number }));
         if (matches.length > 1) {
           $('#query').value = '#' + number; $('#search').open = true; options();
-          throw Error('같은 턴이 여러 개야. 목록에서 시작 메시지를 고른 뒤 체크부터 저장을 눌러 줘.');
+          throw Error(t('err.turnDup'));
         }
         named = matches[0];
         index = rowsRead.indexOf(named);
@@ -1277,7 +2106,7 @@ ${transcript}
         index = findStart(rowsRead, anchor);
         if (index < 0) {
           $('#search').open = true; options();
-          throw Error('말풍선과 원문을 하나로 연결할 수 없어. 목록에서 시작 메시지를 골라 줘.');
+          throw Error(t('err.noLink'));
         }
       }
       const endBoundary = findEndBoundary(rowsRead, index, endSelection);
@@ -1287,11 +2116,12 @@ ${transcript}
         const body = cleanBody(row.body, cleaning);
         if (body === row.body || body.trim()) rows.push({...row, body});
       }
-      if (!rows.length) throw Error('정리 후 저장할 본문이 없어. 내보내기 정리 옵션을 확인해 줘.');
-      const fromLabel = action === 'all' ? (endSelection ? '처음부터' : '전체') : label(named || selectedRows[0]).replace(' · ', '') + '부터';
-      const range = endSelection ? fromLabel + '-' + label(selectedRows.at(-1)).replace(' · ', '') + '까지' : fromLabel;
+      if (!rows.length) throw Error(t('err.empty'));
+      const short = row => label(row, lang).replace(' · ', '');
+      const fromLabel = action === 'all' ? t(endSelection ? 'file.fromStart' : 'file.all') : t('file.from', { label: short(named || selectedRows[0]) });
+      const range = endSelection ? fromLabel + '-' + t('file.to', { label: short(selectedRows.at(-1)) }) : fromLabel;
       const stats = download(rows, format, range, matchHUD, repair, characterName);
-      message(summary(rows.length, format, stats));
+      message(summary(rows.length, format, stats, lang));
     } catch (e) { if (generation === version && roomId() === id) message(e.message); }
     finally { if (generation === version) { busy = false; update(); } }
   }
@@ -1332,7 +2162,7 @@ ${transcript}
   $('#query').oninput = options;
   $('#choices').onchange = () => {
     const row = list.find(r => r.id === $('#choices').value);
-    if (row) { start = { id: row.id, groupId: row.groupId || row.id, preview: label(row) + ' · ' + row.body.slice(0, 45) }; update(); }
+    if (row) { start = { id: row.id, groupId: row.groupId || row.id, preview: label(row, lang) + ' · ' + row.body.slice(0, 45) }; update(); }
   };
 
   function syncRoom() {
@@ -1347,10 +2177,22 @@ ${transcript}
 
     place(); update();
   }
+  $('#lang').onchange = () => {
+    langChoice = $('#lang').value;
+    try { localStorage.setItem(langKey, langChoice); } catch {}
+    message('');
+    applyLang();
+  };
+  window.addEventListener('languagechange', () => { if (langChoice === 'auto') applyLang(); });
+  applyLang();
   host.hidden = true; syncRoom();
   let frame = 0;
   let needsPlace = false, needsDecorate = false;
-  const toolButton = 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
+  const toolButton = PLAITOON ? 'button[aria-label="대화 검색"], svg.lucide-search'
+    : TEAPOT ? 'button[aria-label="채팅 설정"], button[aria-label="Chat settings"]'
+    : CAVEDUCK ? 'svg.lucide-settings'
+    : ROFAN ? 'header svg.text-gray-300'
+    : 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
   new MutationObserver(records => {
     if (room !== roomId()) needsPlace = needsDecorate = true;
     for (const record of records) {

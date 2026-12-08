@@ -3,15 +3,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'CrackTurnExport.user.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'logexporter.user.js'), 'utf8');
+// 옛 이름(CrackTurnExport.user.js)은 예전 설치가 업데이트 주소를 옮겨 갈 때까지만 둔다. 내용은 늘 새 파일과 같아야 한다.
+const legacy = path.join(__dirname, '..', 'CrackTurnExport.user.js');
+if (fs.existsSync(legacy)) assert.equal(fs.readFileSync(legacy, 'utf8'), source, 'CrackTurnExport.user.js 는 logexporter.user.js 와 같아야 해 (복사해 둘 것)');
 const helpers = source.split('// @@TEXT_BEGIN')[1].split('// @@TEXT_END')[0];
 const anchor = source.slice(source.indexOf('  function findStart('), source.indexOf('  function exportTitle('));
 const history = source.slice(source.indexOf('  async function history('), source.indexOf('  function findStart('));
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE };', scope);
 const api = scope.api;
+// 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
+scope.lang = 'ko';
+scope.t = (key, vars) => api.tr('ko', key, vars);
 const fence = '```';
 const hidden = '[//]: # (숨김 주석)';
 const date = '2037.08.25 09:21';
@@ -22,6 +28,40 @@ const render = (rows, repair = allRepairs, stats) => api.readerMarkdown(rows, '�
 const headings = markdown => markdown.split('\n').filter(line => line.startsWith('###### '));
 
 async function test() {
+  // 언어: 브라우저 언어 목록에서 지원하는 첫 언어, 없으면 영어. 직접 고른 값이 먼저.
+  assert.equal(api.pickLang('auto', ['ko-KR', 'en-US']), 'ko');
+  assert.equal(api.pickLang('auto', ['fr-FR', 'ja']), 'ja');
+  assert.equal(api.pickLang('auto', ['zh-TW']), 'zh');
+  assert.equal(api.pickLang('auto', ['fr-FR', 'de']), 'en');
+  assert.equal(api.pickLang('auto', []), 'en');
+  assert.equal(api.pickLang('ja', ['ko-KR']), 'ja');
+  // 네 언어가 같은 키, 같은 {빈칸}을 갖는다
+  const keys = Object.keys(api.I18N.ko).sort();
+  const slots = text => (text.match(/\{\w+\}/g) || []).filter(x => x !== '{turn}').sort().join();
+  for (const code of api.LANGS) {
+    assert.deepEqual(Object.keys(api.I18N[code]).sort(), keys, code + ' 키가 다르다');
+    for (const key of keys) {
+      if (/^(?:hud\.hint|err\.hudInput)$/.test(key)) continue;   // 턴 자리 표시({턴}/{turn})는 언어마다 다르다
+      assert.equal(slots(api.I18N[code][key]), slots(api.I18N.ko[key]), code + ' ' + key + ' 빈칸이 다르다');
+    }
+  }
+  assert.equal(api.tr('en', 'sum.saved', { n: 3 }), 'Saved 3 messages');
+  assert.equal(api.tr('ja', 'nope'), 'nope');
+  // 직접 지정 HUD 양식: {턴} 말고 {turn} · {ターン} · {回合} 도 턴 자리
+  for (const slot of ['{턴}', '{turn}', '{ターン}', '{回合}'])
+    assert.equal(api.hudMatcher('T(' + slot + ')')('[ T(42) | 장소 ]'), 42, slot);
+  // 파일 안 글자도 언어를 따른다: 유저 이름표 · HTML 읽기 방식
+  const enHtml = api.serialize([row('"Hi."', '유저')], 'html', 'Title', null, {}, undefined, '', 'en');
+  assert.match(enHtml, /<html lang="en">/);
+  assert.match(enHtml, /<h2 class="speaker">User<\/h2>/);
+  assert.match(enHtml, /<legend>Layout<\/legend>/);
+  assert.match(api.serialize([row('"Hi."', '유저')], 'html', 'T', null, {}, undefined, '', 'zh'), /<html lang="zh-CN">[\s\S]*小说式/);
+  assert.equal(api.serialize([row('"やあ。"', '유저')], 'txt', '', null, {}, undefined, '', 'ja'), 'ユーザー｜"やあ。"\n');
+  assert.equal(api.serialize([row('"やあ。"', '유저')], 'txt', '', null, {}, undefined, '아오이', 'ja'), '아오이｜"やあ。"\n');
+  const i18nStats = { fullwidth: 6, ascii: 4, boxdraw: 0, wavy: 0, iota: 0, hangul: 0, switches: 2, sourceMessages: 3, firstTurn: 0, lastTurn: 4, fences: 1, repaired: 0, images: 0 };
+  assert.equal(api.summary(2, 'md', i18nStats, 'ko'), '2개 메시지 저장 · T0–T4\n대사 10줄 (전각 6 · 반각 4) · 글리프 전환 2회\n복구 이어쓰기 1 · 코드블록 1');
+  assert.equal(api.summary(2, 'md', i18nStats, 'en'), 'Saved 2 messages · T0–T4\nDialogue: 10 lines (full-width 6 · half-width 4) · glyph switches: 2\nRepaired: continuations 1 · code blocks 1');
+  assert.equal(api.summary(2, 'html', i18nStats, 'ja'), '2件のメッセージを保存');
   for (const [body, number] of [
     ['[ T92 | ' + date + ' | 장소 ]', 92],
     ['> ' + date + ' | 장소 | 🔵 | #43 | 450w', 43],
@@ -317,7 +357,289 @@ async function test() {
   scope.end = { id: 'extra' };
   await api.run('from');
   assert.deepEqual(exported.at(-1).ids, ['t75']);
-  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청 검증 통과');
+
+  await plaitoon();
+  await teapot();
+  await caveduck();
+  await rofan();
+  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 · 케이브덕 · 로판AI 검증 통과');
+}
+
+// 플레이툰. 실제 대화는 올리지 않는다 — 아래는 꾸며 낸 대화로 응답 꼴만 실물과 같게 맞췄다.
+// RSC(flight) 글: 0번 줄이 1번(메시지 배열)을 가리키고, 긴 본문은 `<번호>:T<UTF-8 바이트 수 16진>,<본문>`으로 붙는다.
+function flight(messages, texts) {
+  let out = '0:{"a":"$@1","f":"","b":"build"}\n1:' + JSON.stringify(messages) + '\n';
+  for (const [id, text] of Object.entries(texts)) out += id + ':T' + Buffer.byteLength(text, 'utf8').toString(16) + ',' + text;
+  return out;
+}
+
+async function plaitoon() {
+  const long = '[ T(3) | 🗓 2041.11.02(토) | ⏰ PM 09:10 | 📍 북쪽 등대 관리실 ]\n\n' +
+    '*낡은 무전기가 지직거렸다. 세라는 창틀에 기대 바다를 내려다보았다.{{image:image3}}*\n\n' +
+    '세라｜「……늦었네요. 🌊 등은 제가 켜 둘게요.」 (번역 없음)\n\n' +
+    '** └ 북쪽 등대 관리실 | 세라, 도윤**\n\n' +
+    '유저 | "괜찮아, 내가 할게."\n\n' +
+    '└ 바닷바람｜오늘 파도 높대요\n\n' +
+    '도윤 {{image:image9}} 이 문을 닫았다.';
+  const other = '두 번째 긴 글 — $ 기호와 "따옴표"가 섞여 있다.';
+  const messages = [
+    { id: 'user-100-aaaaa', parts: [{ type: 'text', text: '$$달러로 시작하는 유저 글' }], role: 'user', createdAt: '$D2041-11-02T12:00:00.000Z', parentMessageId: null },
+    { id: '0b5d0c2e-1111-4a4a-9b9b-000000000001', parts: [{ type: 'text', text: '$2' }], role: 'assistant', createdAt: '$D2041-11-02T12:00:30.000Z', parentMessageId: 'user-100-aaaaa' },
+    { id: 'user-101-bbbbb', parts: [{ type: 'text', text: '"문 열어 줘."' }], role: 'user', createdAt: '$D2041-11-02T12:01:00.000Z', parentMessageId: null },
+    { id: '0b5d0c2e-1111-4a4a-9b9b-000000000002', parts: [{ type: 'text', text: '$a' }], role: 'assistant', createdAt: '$D2041-11-02T12:01:30.000Z', parentMessageId: 'user-101-bbbbb' },
+  ];
+  const list = api.parseFlight(flight(messages, { 2: long, a: other }));
+  assert.equal(list.length, 4);
+  assert.equal(list[0].parts[0].text, '$달러로 시작하는 유저 글');
+  assert.equal(list[1].parts[0].text, long, '한글 · 이모지가 섞인 긴 글을 바이트 수대로 자른다');
+  assert.equal(list[3].parts[0].text, other, '16진 줄 번호($a)도 찾는다');
+  assert.equal(list[1].createdAt, '2041-11-02T12:00:30.000Z');
+  assert.equal(api.parseFlight('0:{"a":"$@1"}\n1:E{"digest":"x"}\n'), undefined, '오류 줄은 배열이 아니다');
+
+  // 서버 액션 ID 찾기 — 압축된 청크 모양 그대로
+  const chunk = 'let rM=(0,ek.createServerReference)("40aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00",ek.callServer,void 0,ek.findSourceMapURL,"addAssetToGallery"),' +
+    'o=(0,ek.createServerReference)("7f0123456789abcdef0123456789abcdef01234567",ek.callServer,void 0,ek.findSourceMapURL,"getChatRoomMessages");';
+  assert.equal(api.plaitoonAction(chunk), '7f0123456789abcdef0123456789abcdef01234567');
+  assert.equal(api.plaitoonAction('nothing here'), null);
+
+  // 캐릭터 그림: 방 화면 HTML 안 flight(문자열로 한 번 더 감싸져 있다). 이름이 겹쳐 주소가 다르면 풀지 않는다.
+  const asset = (name, context, url) => '{"id":"x","characterId":"c","folderId":null,"assetType":"image","assetName":"' + name +
+    '","activationContext":' + (context === null ? 'null' : '"' + context + '"') + ',"assetPath":"' + url + '"}';
+  const flightInPage = '[' + [asset('image3', '세라_미소', 'https://cdn.example/a/3.png'), asset('image9', null, 'https://cdn.example/a/9.png'),
+    asset('image7', '도윤', 'https://cdn.example/a/7.png'), asset('image7', '도윤2', 'https://cdn.example/b/7.png')].join(',') + ']';
+  const html = '<script>self.__next_f.push([1,' + JSON.stringify(flightInPage) + '])</script>';
+  const assets = api.plaitoonAssets(html);
+  assert.deepEqual(JSON.parse(JSON.stringify(assets)), {
+    image3: { url: 'https://cdn.example/a/3.png', alt: '세라_미소' }, image9: { url: 'https://cdn.example/a/9.png', alt: '' }, image7: null });
+
+  // 그림 표시는 줄에서 떼어 다음 단락으로 — 지문 별표가 깨지지 않게
+  const body = api.plaitoonBody(list[1], assets);
+  assert.match(body, /^\*낡은 무전기가 지직거렸다\. 세라는 창틀에 기대 바다를 내려다보았다\.\*\n\n!\[세라_미소\]\(https:\/\/cdn\.example\/a\/3\.png\)$/m);
+  assert.match(body, /^도윤 이 문을 닫았다\.\n\n!\[image9\]\(https:\/\/cdn\.example\/a\/9\.png\)$/m);
+  assert.ok(!body.includes('{{image:'));
+  assert.equal(api.plaitoonBody({ parts: [{ type: 'text', text: '*지문.{{image:image7}}*' }] }, assets), '*지문.*\n\n{{image:image7}}', '주소를 모르면 표시를 남긴다');
+  assert.equal(api.plaitoonBody({ parts: [{ type: 'text', text: '그림 없음' }] }, assets), '그림 없음');
+
+  // 한 페이지 → 크랙 응답 꼴(최신 먼저). 다 찬 페이지면 가장 오래된 메시지가 다음 커서
+  const page = api.plaitoonRows(list, assets, 4);
+  assert.deepEqual(page.messages.map(m => m._id), list.map(m => m.id).reverse());
+  assert.equal(page.nextCursor, 'user-100-aaaaa');
+  assert.equal(api.plaitoonRows(list, assets).nextCursor, null, '덜 찬 페이지 = 방의 처음');
+  assert.equal(page.messages[2].content, body);
+
+  // 수집: 페이지 둘을 이어 붙여 오래된 순서로
+  const older = [{ id: 'first', parts: [{ type: 'text', text: '[ T(0) | 첫 인사 ]\n\n세라｜「어서 와요.」' }], role: 'assistant' }];
+  const asked = [];
+  scope.requestPage = async (_, cursor) => {
+    asked.push(cursor ?? null);
+    return cursor ? api.plaitoonRows(older, assets, 4) : api.plaitoonRows(list, assets, 4);
+  };
+  const rows = await api.history('room', () => {}, null);
+  assert.deepEqual(Array.from(rows, r => r.id), ['first', ...list.map(m => m.id)]);
+  assert.deepEqual(asked, [null, 'user-100-aaaaa']);
+  assert.deepEqual(Array.from(rows, r => r.role), ['AI', '유저', 'AI', '유저', 'AI']);
+  assert.equal(rows[2].turn, 3, 'T(3) HUD를 턴으로 읽는다');
+  // 모르는 커서를 주면 사이트가 최신 페이지를 다시 준다 → 같은 페이지 반복으로 멈춘다
+  scope.requestPage = async () => api.plaitoonRows(list, assets, 4);
+  await assert.rejects(api.history('room', () => {}, null), /같은 페이지가 반복/);
+
+  // 장면 머리줄 · 유저 화자 · 게시판 댓글 — 세 형식
+  const aiRow = { role: 'AI', body, turn: 3 };
+  assert.equal(api.sceneLine('** └ 북쪽 등대 관리실 | 세라, 도윤**'), '└ 북쪽 등대 관리실 | 세라, 도윤');
+  assert.equal(api.sceneLine('└ 바닷바람｜오늘 파도 높대요'), null, '굵지 않은 └ 줄은 게시판 댓글');
+  assert.equal(api.sceneLine('**└ 장소만**'), null, '구분자 없으면 손대지 않는다');
+  const md = api.readerMarkdown([aiRow], '등대', null, {}, allRepairs);
+  assert.match(md, /^\*\*└ 북쪽 등대 관리실 \| 세라, 도윤\*\*$/m);
+  assert.match(md, /^\*\*유저\*\*｜"괜찮아, 내가 할게\."$/m);
+  assert.match(md, /^└ 바닷바람｜오늘 파도 높대요$/m);
+  assert.match(md, /^\*\*세라\*\*｜「……늦었네요\. 🌊 등은 제가 켜 둘게요\.」 \(번역 없음\)$/m);
+  assert.match(md, /^!\[세라_미소\]\(https:\/\/cdn\.example\/a\/3\.png\)\n\n\*\*세라\*\*/m, '그림 단락 뒤 빈 줄');
+  assert.match(md, /^dialogue_glyph_fullwidth: 1$/m);
+  assert.match(md, /^dialogue_glyph_ascii: 1$/m, '장면 머리줄은 대사로 세지 않는다');
+  const page2 = api.readerHtml([aiRow], '등대', null, '도하');
+  assert.match(page2, /<strong>└ 북쪽 등대 관리실 \| 세라, 도윤<\/strong>/);
+  assert.match(page2, /<img src="https:\/\/cdn\.example\/a\/3\.png" alt="세라_미소"/);
+  const txt = api.serialize([{ role: '유저', body: '"문 열어 줘."' }, aiRow], 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(txt, /^\[└ 북쪽 등대 관리실 \| 세라, 도윤\]$/m, 'TXT 장면 머리줄은 [ ]로 감싸 화자로 안 읽히게');
+  assert.match(txt, /^도하｜"괜찮아, 내가 할게\."$/m, 'AI가 쓴 유저 대사는 내 캐릭터명');
+  assert.match(txt, /^도하｜"문 열어 줘\."$/m);
+  assert.match(txt, /^└ 바닷바람｜오늘 파도 높대요$/m);
+  assert.match(txt, /^낡은 무전기가 지직거렸다\. 세라는 창틀에 기대 바다를 내려다보았다\.$/m);
+  assert.ok(!/T\(3\)|\*/.test(txt), 'HUD 첫 줄 · 별표 없음');
+  assert.ok(!/^\*\*/m.test(api.serialize([aiRow], 'txt', '', null, {}, allRepairs, '', 'ko')));
+  assert.match(api.serialize([aiRow], 'txt', '', null, {}, allRepairs, '', 'ko'), /^유저｜"괜찮아/m, '이름이 비면 유저');
+}
+
+// 티팟. 꾸며 낸 대화 — 응답 꼴(턴 하나 = user_chat + selected_response, before_index 페이지)만 실물과 같다.
+async function teapot() {
+  const img = 'https://cdn.example/o/scene%2F7.webp?alt=media&token=fake-0000';
+  const answer = (n, line) => '{{img::' + img + '}}\n*등대의 불이 ' + n + '번째로 깜박였다.*\n\n' +
+    '**세라 |** "' + line + '"<br>(번역 ' + n + ')\n\n*파도가 높았다.{{img::javascript:alert(1)}}*\n\n' +
+    '**도윤 |** "Hold the rope."<br>\n(밧줄 잡아.)\n\n' +
+    '<StatusBar turnNumber="' + n + '" location="북쪽 등대" moonBrightness={4} songLyric="파도 ' + fence + ' 빛" />';
+  const turn = (index, user, line) => ({ id: 'turn-' + index, index, is_deleted: false, user_chat: user, response_count: 1, response_idx: 0,
+    selected_original_response: { response: '원래 답 ' + index }, selected_response: { response: answer(index, line) } });
+  const meta = { chat_name: '', oc_id: 'ocFAKE', oc_name: '세라', start_setting_idx: 0,
+    start_setting: { start_message: '*안개 낀 밤, 등대지기 세라가 문을 열었다.*\n\n**세라 |** "Welcome."<br>(어서 와요.)' } };
+
+  // 본문: 그림은 자기 단락, <br>은 줄바꿈, 상태창 태그는 `이름: 값` 코드 블록, http(s)가 아닌 그림은 그대로
+  const body = api.teapotBody(answer(3, 'Late again.'));
+  assert.equal(body.split('\n\n')[0], '![](' + img + ')');
+  assert.match(body, /^\*\*세라 \|\*\* "Late again\."\n\(번역 3\)$/m);
+  assert.match(body, /^\*\*도윤 \|\*\* "Hold the rope\."\n\(밧줄 잡아\.\)$/m, '<br> 뒤 줄바꿈은 한 번');
+  assert.match(body, /^\*파도가 높았다\.\{\{img::javascript:alert\(1\)\}\}\*$/m);
+  assert.ok(body.endsWith('\n\n' + fence + 'StatusBar\nturnNumber: 3\nlocation: 북쪽 등대\nmoonBrightness: 4\nsongLyric: 파도 \'\'\' 빛\n' + fence), body);
+  assert.equal(api.teapotBody('*지문.{{img::' + img + '}}* 끝'), '*지문.* 끝\n\n![](' + img + ')', '줄 가운데 그림은 그 줄 뒤로');
+  assert.equal(api.teapotBody('그림 없음<br/>둘째 줄'), '그림 없음\n둘째 줄');
+  assert.equal(api.teapotBody(null), '');
+
+  // 페이지 → 크랙 응답 꼴(최신 먼저). 턴 = 유저 + AI, 둘 다 groupId 가 턴 ID. 지운 턴 · 빈 유저 입력은 뺀다.
+  const newer = { messages: [turn(3, '아니, 그다지...', 'Late again.'), { ...turn(4, '', 'Quiet.'), is_deleted: true }, turn(5, '', 'Quiet.')], next_before_index: 3 };
+  const page = api.teapotRows(newer, meta);
+  assert.deepEqual(Array.from(page.messages, m => m._id), ['turn-5', 'turn-3', 'turn-3:user']);
+  assert.deepEqual(Array.from(page.messages, m => m.groupId), ['turn-5', 'turn-3', 'turn-3']);
+  assert.equal(page.nextCursor, '3');
+  const oldest = api.teapotRows({ messages: [turn(1, '"문 열어 줘."', 'Come in.'), turn(2, '*고개를 끄덕였다*', 'Good.')], next_before_index: null }, meta);
+  assert.equal(oldest.nextCursor, null);
+  assert.deepEqual(Array.from(oldest.messages, m => m._id).slice(-2), ['turn-1:user', 'start-ocFAKE-0'], '마지막 페이지 끝에 인사말');
+  assert.equal(api.teapotRows({ messages: [], next_before_index: null }, {}).messages.length, 0, '인사말 없으면 붙이지 않는다');
+
+  // 수집 → 오래된 순서. 턴 앵커: 시작은 그 턴의 유저 메시지, 끝은 AI 메시지
+  const asked = [];
+  scope.requestPage = async (_, cursor) => { asked.push(cursor ?? null); return cursor ? oldest : page; };
+  const rows = await api.history('room', () => {}, null);
+  assert.deepEqual(asked, [null, '3']);
+  assert.deepEqual(Array.from(rows, r => r.id), ['start-ocFAKE-0', 'turn-1:user', 'turn-1', 'turn-2:user', 'turn-2', 'turn-3:user', 'turn-3', 'turn-5']);
+  assert.deepEqual(Array.from(rows, r => r.role), ['AI', '유저', 'AI', '유저', 'AI', '유저', 'AI', 'AI']);
+  assert.equal(api.findStart(rows, { turn: true, groupId: 'turn-2' }), 3);
+  assert.equal(api.findStart(rows, { turn: true, groupId: 'turn-2' }, true), 4);
+  assert.equal(api.findEndBoundary(rows, 3, { turn: true, groupId: 'turn-3' }), 7);
+  assert.equal(api.findStart(rows, { turn: true, groupId: 'start-ocFAKE-0' }), 0);
+  assert.equal(api.findStart(rows, { turn: true, groupId: 'nope' }), -1);
+
+  // 저장 형식: 화자 줄 · 번역 줄 · 그림 단락 · 상태창
+  const pair = rows.slice(5, 7);
+  const md = api.readerMarkdown(pair, '등대', null, {}, allRepairs);
+  assert.match(md, /^\*\*세라\*\*｜"Late again\."\n\(번역 3\)$/m);
+  assert.match(md, /^!\[\]\(https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&token=fake-0000\)\n\n등대의 불이 3번째로 깜박였다\.$/m);
+  assert.ok(md.includes(fence + 'StatusBar\nturnNumber: 3\n'));
+  const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(html, /<p><img src="https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&amp;token=fake-0000"[^>]*><\/p>/);
+  assert.match(html, /<figcaption>StatusBar<\/figcaption>/);
+  const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
+  assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);
+  assert.ok(!/turnNumber|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
+}
+
+// 케이브덕. 꾸며 낸 대화 — 응답 꼴(chat 하나 = query + answer 언어별 글, 최신 먼저, has_next 커서)만 실물과 같다.
+async function caveduck() {
+  const picture = { name: 'standard', url: 'https://cdn.example/expr/sera-smile.webp', mimetype: 'image/webp', width: 468, height: 684 };
+  const chat = (id, count, user, answer, extra = {}) => ({ id, created_at: '2041-11-02T12:00:00.000Z', num_content: 1, selected_chat_content_id: id + 1000,
+    content: { sibling_index: 0, feedback: {}, data: { chat_count: count, user_lang: 'ko', lang_llm_in: 'ko', lang_llm_out: 'ko',
+      query: { en: '', ko: user }, answer: { en: '', ko: answer }, media: { hash: '', files: [] },
+      creator_widget_value: { 날씨: '🌫️안개', 위치: '북쪽 등대', 상황요약: '세라가 등을 켰다.\n바람이 분다.', 빈칸: '' },
+      player_widget_template_value: { 퀘스트상태: '진행 중', 관전대화: '```끝```' }, ...extra } } });
+  const greeting = { id: 9000, created_at: '2041-11-02T11:00:00.000Z', num_content: 1, content: { sibling_index: 0, data: {
+    chat_count: 0, greeting: true, query: { ko: '...' }, answer: { ko: '*안개 낀 밤, 세라가 문을 열었다.*\n\n"어서 와요."' }, media: { hash: '', files: [] } } } };
+  const newer = { chats: [
+    chat(9003, 3, '"불 켜 줘."', '*세라가 고개를 끄덕였다.*\n\n"알았어요."', { imageName: '미소', media: { hash: 'h', files: [{ ...picture, name: '160x160' }, picture] } }),
+    chat(9002, 2, '', '*바람이 불었다.*', { answer: { en: 'Wind.', ko: '' }, user_lang: 'ko', lang_llm_out: 'ko' }),
+  ], has_next: true, has_prev: false };
+  const older = { chats: [chat(9001, 1, '*문을 두드린다*\n"계세요?"', '"누구세요?"'), greeting], has_next: false, has_prev: true };
+
+  // 한 페이지 → 크랙 응답 꼴(최신 먼저). 턴 = AI + 유저(유저가 더 오래됨), 둘 다 groupId 가 대화 ID
+  const page = api.caveduckRows(newer);
+  assert.deepEqual(Array.from(page.messages, m => m._id), ['9003', '9003:user', '9002']);
+  assert.deepEqual(Array.from(page.messages, m => m.groupId), ['9003', '9003', '9002']);
+  assert.equal(page.nextCursor, '9002', '다음 커서 = 이 페이지에서 가장 오래된 대화');
+  const ai = page.messages[0].content;
+  assert.ok(ai.startsWith('![미소](https://cdn.example/expr/sera-smile.webp)\n\n*세라가 고개를 끄덕였다.*'), '표정 그림(standard)이 맨 앞 단락');
+  assert.ok(ai.endsWith(fence + 'status\n날씨: 🌫️안개\n위치: 북쪽 등대\n상황요약: 세라가 등을 켰다. / 바람이 분다.\n' + fence +
+    '\n\n' + fence + 'player\n퀘스트상태: 진행 중\n관전대화: \'\'\'끝\'\'\'\n' + fence), ai);
+  assert.ok(page.messages[2].content.startsWith('Wind.'), '고른 언어 글이 비면 다른 언어 글');
+  const last = api.caveduckRows(older);
+  assert.equal(last.nextCursor, null);
+  assert.deepEqual(Array.from(last.messages, m => m._id), ['9001', '9001:user', '9000'], '인사말의 자리 채움 query 는 뺀다');
+  assert.equal(api.caveduckRows({ chats: [{ id: 1 }, null] }).messages.length, 0);
+
+  // 수집 → 오래된 순서, 턴 앵커
+  const asked = [];
+  scope.requestPage = async (_, cursor) => { asked.push(cursor ?? null); return cursor ? last : page; };
+  const rows = await api.history('room', () => {}, null);
+  assert.deepEqual(asked, [null, '9002']);
+  assert.deepEqual(Array.from(rows, r => r.id), ['9000', '9001:user', '9001', '9002', '9003:user', '9003']);
+  assert.equal(api.findStart(rows, { turn: true, groupId: '9003' }), 4);
+  assert.equal(api.findEndBoundary(rows, 1, { turn: true, groupId: '9001' }), 3);
+
+  // 저장 형식
+  const pair = rows.slice(4);
+  assert.match(api.readerMarkdown(pair, '등대', null, {}, allRepairs), /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
+  const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(html, /<img src="https:\/\/cdn\.example\/expr\/sera-smile\.webp" alt="미소"/);
+  assert.match(html, /<figcaption>status<\/figcaption>/);
+  const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(txt, /^도하｜"불 켜 줘\."$/m);
+  assert.ok(!/날씨|퀘스트|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
+}
+
+// 로판AI. 꾸며 낸 대화 — 응답 꼴(기록 하나 = user_chat + bot_chat, 오래된 것 먼저, created 커서)만 실물과 같다.
+async function rofan() {
+  const props = { chatId: 'room', cookies: 'secret=1', userData: { user_id: 'u' },
+    oriChatData: { chat_id: 'room', char: '등대지기 세라', user: '도하', chat_title: null,
+      first_message: '*안개 낀 밤, 세라가 문을 열었다.*\n\n{{user}}, 어서 와요. 나는 {{ char }}.' },
+    botAssets: [{ asset_id: 'a-smile', image: 'https://img.example/sera-smile.webp', emotion: '미소', status: 'public' },
+      { asset_id: 'a-bad', image: 'javascript:alert(1)', emotion: 'x' }] };
+  const html = '<html><head></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">' +
+    JSON.stringify({ props: { pageProps: props }, page: '/chat/[id]' }) + '</script></body></html>';
+  const setup = api.rofanSetup(html);
+  assert.deepEqual(Object.keys(setup), ['char', 'user', 'greeting', 'assets'], '화면 값 중 이름 · 인사말 · 그림만 쓴다');
+  assert.equal(setup.char, '등대지기 세라');
+  assert.equal(setup.assets.size, 2);
+  const empty = api.rofanSetup('<html>없음</html>');
+  assert.equal(empty.greeting, '');
+
+  const log = (n, user, bot, emotion = 'a-smile') => ({ pk: n, log_id: 'log-' + n, chat_id: 'room', user_chat: user, bot_chat: bot,
+    emotion, status: 'open', created: new Date(Date.UTC(2041, 10, 2, 12) + n * 60000).toISOString() });
+  // 한 페이지가 가득 차면(ROFAN_PAGE) 더 오래된 것이 있다 → 커서 = 가장 오래된 created, 인사말은 아직 없다
+  const full = Array.from({ length: api.ROFAN_PAGE }, (_, i) => log(i + 3, '"' + (i + 3) + '"', '*' + (i + 3) + '*'));
+  const page = api.rofanRows(full, setup);
+  assert.equal(page.nextCursor, full[0].created);
+  assert.equal(page.messages[0]._id, 'log-' + (api.ROFAN_PAGE + 2), '최신 먼저');
+  assert.ok(!page.messages.some(m => m._id === 'greeting'));
+  // 마지막 페이지(덜 참) → 인사말을 맨 앞에, 커서 없음. {{user}} · {{char}} 는 이름으로
+  const older = [log(2, '*문을 두드린다*\n{{user}}는 기다렸다.', '"누구세요, {{user}}?"', 'a-bad'), log(1, '', '*바람이 불었다.*', 'none')];
+  const last = api.rofanRows(older, setup);
+  assert.equal(last.nextCursor, null);
+  assert.deepEqual(Array.from(last.messages, m => m._id), ['log-2', 'log-2:user', 'log-1', 'greeting'], '순서가 뒤섞여 와도 created 로 맞춘다');
+  assert.equal(last.messages.at(-1).content, '*안개 낀 밤, 세라가 문을 열었다.*\n\n도하, 어서 와요. 나는 등대지기 세라.');
+  assert.equal(last.messages[0].content, '"누구세요, 도하?"', 'http 가 아닌 그림은 넣지 않는다');
+  assert.equal(last.messages[1].content, '*문을 두드린다*\n도하는 기다렸다.');
+  assert.deepEqual(Array.from(api.rofanRows(null, setup).messages, m => m._id), ['greeting'], '빈 페이지(null) = 끝, 인사말만');
+  assert.equal(api.rofanRows([{ log_id: null }, null], {}).messages.length, 0);
+  assert.equal(api.rofanRows([log(1, '{{user}}', 'x')], { assets: new Map() }).messages[1].content, '{{user}}', '이름을 모르면 그대로');
+  const pictured = api.rofanRows([log(5, '"불 켜 줘."', '*세라가 고개를 끄덕였다.*\n\n"알았어요."')], setup);
+  assert.equal(pictured.messages[0].content, '![미소](https://img.example/sera-smile.webp)\n\n*세라가 고개를 끄덕였다.*\n\n"알았어요."', '표정 그림이 맨 앞 단락');
+
+  // 수집 → 오래된 순서, 턴 앵커
+  const asked = [];
+  scope.requestPage = async (_, cursor) => { asked.push(cursor ?? null); return cursor ? last : page; };
+  const rows = await api.history('room', () => {}, null);
+  assert.deepEqual(asked, [null, full[0].created]);
+  assert.deepEqual(Array.from(rows.slice(0, 5), r => r.id), ['greeting', 'log-1', 'log-2:user', 'log-2', 'log-3:user']);
+  assert.equal(rows.length, 4 + api.ROFAN_PAGE * 2);
+  assert.equal(api.findStart(rows, { turn: true, groupId: 'log-2' }), 2);
+  assert.equal(api.findEndBoundary(rows, 1, { turn: true, groupId: 'log-2' }), 4);
+
+  // 저장 형식
+  scope.requestPage = async () => pictured;
+  const pair = (await api.history('room', () => {}, null)).slice(1);
+  assert.deepEqual(Array.from(pair, r => r.id), ['log-5:user', 'log-5']);
+  const htmlOut = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(htmlOut, /<img src="https:\/\/img\.example\/sera-smile\.webp" alt="미소"/);
+  const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(txt, /^도하｜"불 켜 줘\."$/m);
+  assert.ok(!/\*/.test(txt), 'TXT엔 별표 없음');
 }
 
 test().catch(error => { console.error(error); process.exitCode = 1; });
