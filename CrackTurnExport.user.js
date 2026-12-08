@@ -5,8 +5,8 @@
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
 // @version      1.11.0
-// @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
-// @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
+// @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
+// @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
 // @description:en Save a whole Crack, Plaitoon, Teapot, Caveduck or Rofan AI chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
 // @description:ja クラック・Plaitoon・Teapot・Caveduck・ロファンAI のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
@@ -1584,7 +1584,7 @@ ${transcript}
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
   if (HEADER_SITE) {
-    plus.innerHTML = ICON_DOC.replace('width="18" height="18"', 'width="20" height="20"');
+    plus.innerHTML = '<span aria-hidden="true" style="display:inline-block;width:20px;font:500 20px/20px Georgia,\'Times New Roman\',serif;text-align:center">ψ</span>';
     $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : TEAPOT ? 'panel.aria.teapot'
       : CAVEDUCK ? 'panel.aria.caveduck' : 'panel.aria.rofan';
   }

@@ -3,7 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'CrackTurnExport.user.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'logexporter.user.js'), 'utf8');
+// 옛 이름(CrackTurnExport.user.js)은 예전 설치가 업데이트 주소를 옮겨 갈 때까지만 둔다. 내용은 늘 새 파일과 같아야 한다.
+const legacy = path.join(__dirname, '..', 'CrackTurnExport.user.js');
+if (fs.existsSync(legacy)) assert.equal(fs.readFileSync(legacy, 'utf8'), source, 'CrackTurnExport.user.js 는 logexporter.user.js 와 같아야 해 (복사해 둘 것)');
 const helpers = source.split('// @@TEXT_BEGIN')[1].split('// @@TEXT_END')[0];
 const anchor = source.slice(source.indexOf('  function findStart('), source.indexOf('  function exportTitle('));
 const history = source.slice(source.indexOf('  async function history('), source.indexOf('  function findStart('));

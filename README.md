@@ -8,7 +8,7 @@
 
 ## 설치
 
-1. [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js)를 열어 Tampermonkey에서 설치합니다.
+1. [logexporter.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js)를 열어 Tampermonkey에서 설치합니다. 예전 이름(`CrackTurnExport.user.js`)으로 설치했다면 다음 업데이트 때 새 이름 주소로 저절로 옮겨 갑니다.
 2. 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 중 쓰는 곳에 로그인하고 대화방을 열거나 새로고침합니다.
 3. 대화방에서 **턴 체크 로그 저장**을 엽니다.
 
@@ -53,6 +53,6 @@ HTML 저장 시 **내 캐릭터명**을 입력하면 유저 말풍선의 이름�
 Node.js 22 이상에서 아래 명령을 실행합니다. 테스트는 예제 텍스트와 모의 응답을 사용합니다.
 
 ```sh
-node --check CrackTurnExport.user.js
+node --check logexporter.user.js
 node tests/turn-export.test.cjs
 ```

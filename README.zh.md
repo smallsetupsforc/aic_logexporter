@@ -8,7 +8,7 @@
 
 ## 安装
 
-1. 打开 [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js)，在 Tampermonkey 中安装。
+1. 打开 [logexporter.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js)，在 Tampermonkey 中安装。如果之前以旧文件名（`CrackTurnExport.user.js`）安装，下次更新时会自动换到新地址。
 2. 登录 Crack、Plaitoon、Teapot、Caveduck 或 Rofan AI，打开或刷新聊天。
 3. 在聊天界面打开 **按回合保存记录**。
 
@@ -53,6 +53,6 @@ TXT 按 Mongmongup 逐行读取的规则整理。它会去掉 `[AI · #3]` 这�
 请在 Node.js 22 或以上版本中运行以下命令。测试使用示例文本和模拟响应。
 
 ```sh
-node --check CrackTurnExport.user.js
+node --check logexporter.user.js
 node tests/turn-export.test.cjs
 ```

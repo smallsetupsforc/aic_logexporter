@@ -8,7 +8,7 @@ Save your AI chat logs with less hassle.
 
 ## Install
 
-1. Open [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js) and install it in Tampermonkey.
+1. Open [logexporter.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js) and install it in Tampermonkey. If you installed it under the old name (`CrackTurnExport.user.js`), the next update moves it to the new address on its own.
 2. Log in to Crack, Plaitoon, Teapot, Caveduck or Rofan AI and open (or reload) a chat.
 3. Open **Turn log export** in the chat.
 
@@ -53,6 +53,6 @@ The script reads the current chat's messages using the session you're logged in 
 Run these with Node.js 22 or later. The tests use sample text and mock responses.
 
 ```sh
-node --check CrackTurnExport.user.js
+node --check logexporter.user.js
 node tests/turn-export.test.cjs
 ```

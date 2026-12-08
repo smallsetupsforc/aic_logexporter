@@ -8,7 +8,7 @@ AIチャットのログを手軽に保存します。
 
 ## インストール
 
-1. [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js) を開き、Tampermonkey でインストールします。
+1. [logexporter.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js) を開き、Tampermonkey でインストールします。以前の名前（`CrackTurnExport.user.js`）でインストールした場合も、次の更新で新しいアドレスへ自動で移ります。
 2. クラック・Plaitoon・Teapot・Caveduck・ロファンAI のいずれかにログインし、チャットを開くか再読み込みします。
 3. チャット画面で **ターン指定ログ保存** を開きます。
 
@@ -53,6 +53,6 @@ HTML で保存するときに **自キャラ名** を入れると、ユーザー
 Node.js 22 以上で次のコマンドを実行します。テストはサンプルのテキストと模擬応答を使います。
 
 ```sh
-node --check CrackTurnExport.user.js
+node --check logexporter.user.js
 node tests/turn-export.test.cjs
 ```
