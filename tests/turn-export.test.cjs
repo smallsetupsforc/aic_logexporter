@@ -482,13 +482,14 @@ async function teapot() {
   const meta = { chat_name: '', oc_id: 'ocFAKE', oc_name: '세라', start_setting_idx: 0,
     start_setting: { start_message: '*안개 낀 밤, 등대지기 세라가 문을 열었다.*\n\n**세라 |** "Welcome."<br>(어서 와요.)' } };
 
-  // 본문: 그림은 자기 단락, <br>은 줄바꿈, 상태창 태그는 `이름: 값` 코드 블록, http(s)가 아닌 그림은 그대로
+  // 본문: 그림은 자기 단락, <br>은 줄바꿈, 상태창(위젯) 태그는 일단 저장하지 않는다, http(s)가 아닌 그림은 그대로
   const body = api.teapotBody(answer(3, 'Late again.'));
   assert.equal(body.split('\n\n')[0], '![](' + img + ')');
   assert.match(body, /^\*\*세라 \|\*\* "Late again\."\n\(번역 3\)$/m);
   assert.match(body, /^\*\*도윤 \|\*\* "Hold the rope\."\n\(밧줄 잡아\.\)$/m, '<br> 뒤 줄바꿈은 한 번');
   assert.match(body, /^\*파도가 높았다\.\{\{img::javascript:alert\(1\)\}\}\*$/m);
-  assert.ok(body.endsWith('\n\n' + fence + 'StatusBar\nturnNumber: 3\nlocation: 북쪽 등대\nmoonBrightness: 4\nsongLyric: 파도 \'\'\' 빛\n' + fence), body);
+  assert.ok(body.endsWith('(밧줄 잡아.)') && !/StatusBar|turnNumber|북쪽 등대/.test(body), body);
+  assert.equal(api.teapotBody('앞 <StatusBar a="1" /> 뒤\n다음 줄'), '앞 뒤\n\n다음 줄', '줄 가운데 위젯은 지우고 단락 경계로');
   assert.equal(api.teapotBody('*지문.{{img::' + img + '}}* 끝'), '*지문.* 끝\n\n![](' + img + ')', '줄 가운데 그림은 그 줄 뒤로');
   assert.equal(api.teapotBody('그림 없음<br/>둘째 줄'), '그림 없음\n둘째 줄');
   assert.equal(api.teapotBody(null), '');
@@ -517,15 +518,15 @@ async function teapot() {
   assert.equal(api.findStart(rows, { turn: true, groupId: 'start-ocFAKE-0' }), 0);
   assert.equal(api.findStart(rows, { turn: true, groupId: 'nope' }), -1);
 
-  // 저장 형식: 화자 줄 · 번역 줄 · 그림 단락 · 상태창
+  // 저장 형식: 화자 줄 · 번역 줄 · 그림 단락, 위젯 없음
   const pair = rows.slice(5, 7);
   const md = api.readerMarkdown(pair, '등대', null, {}, allRepairs);
   assert.match(md, /^\*\*세라\*\*｜"Late again\."\n\(번역 3\)$/m);
   assert.match(md, /^!\[\]\(https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&token=fake-0000\)\n\n등대의 불이 3번째로 깜박였다\.$/m);
-  assert.ok(md.includes(fence + 'StatusBar\nturnNumber: 3\n'));
+  assert.ok(!/StatusBar|turnNumber/.test(md));
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(html, /<p><img src="https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&amp;token=fake-0000"[^>]*><\/p>/);
-  assert.match(html, /<figcaption>StatusBar<\/figcaption>/);
+  assert.ok(!/StatusBar|<figcaption>/.test(html));
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
   assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);
@@ -555,8 +556,7 @@ async function caveduck() {
   assert.equal(page.nextCursor, '9002', '다음 커서 = 이 페이지에서 가장 오래된 대화');
   const ai = page.messages[0].content;
   assert.ok(ai.startsWith('![미소](https://cdn.example/expr/sera-smile.webp)\n\n*세라가 고개를 끄덕였다.*'), '표정 그림(standard)이 맨 앞 단락');
-  assert.ok(ai.endsWith(fence + 'status\n날씨: 🌫️안개\n위치: 북쪽 등대\n상황요약: 세라가 등을 켰다. / 바람이 분다.\n' + fence +
-    '\n\n' + fence + 'player\n퀘스트상태: 진행 중\n관전대화: \'\'\'끝\'\'\'\n' + fence), ai);
+  assert.ok(ai.endsWith('"알았어요."') && !/날씨|퀘스트|status|player/.test(ai), '상태창 · 플레이어 위젯은 일단 저장하지 않는다: ' + ai);
   assert.ok(page.messages[2].content.startsWith('Wind.'), '고른 언어 글이 비면 다른 언어 글');
   const last = api.caveduckRows(older);
   assert.equal(last.nextCursor, null);
@@ -577,7 +577,7 @@ async function caveduck() {
   assert.match(api.readerMarkdown(pair, '등대', null, {}, allRepairs), /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(html, /<img src="https:\/\/cdn\.example\/expr\/sera-smile\.webp" alt="미소"/);
-  assert.match(html, /<figcaption>status<\/figcaption>/);
+  assert.ok(!/<figcaption>/.test(html));
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^도하｜"불 켜 줘\."$/m);
   assert.ok(!/날씨|퀘스트|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
