@@ -37,10 +37,10 @@ The panel follows your browser language (which usually follows your OS) and pick
 
 ## Plaitoon, Teapot, Caveduck and Rofan AI
 
-- The save button sits at the right of the header (before chat search on Plaitoon, before chat settings on Teapot, before settings on Caveduck, before the right-hand icon buttons on Rofan AI). If that spot isn't found, it floats at the bottom right.
+- The save button (ψ) sits in the button row under the message box (after `*` and `/` on Plaitoon, after attach photo on Teapot, at the end of the left button group on Caveduck, before the right-hand `*` on Rofan AI). On Crack the same ψ button sits next to the add-situation button in the message box. If that spot isn't found, it floats at the bottom right.
 - On Plaitoon, `{{image:…}}` character pictures become their real image addresses.
-- On Teapot one bubble is one turn (your input + the reply), so **From here** and **Up to here** pick whole turns. The greeting is saved too, and edited or rerolled replies are saved as shown. `{{img::…}}` becomes an image paragraph, `<br>` a line break, and creator status tags (such as `<StatusBar … />`) a `name: value` code block, which TXT leaves out like other status windows.
-- On Caveduck one bubble is also one turn, and the greeting is saved too. The expression picture becomes an image paragraph at the top of the reply, and the creator status values and player widget values become `status` and `player` code blocks after it, which TXT leaves out.
+- On Teapot one bubble is one turn (your input + the reply), so **From here** and **Up to here** pick whole turns. The greeting is saved too, and edited or rerolled replies are saved as shown. `{{img::…}}` becomes an image paragraph, and `<br>` a line break. Creator status tags (widgets such as `<StatusBar … />`) are cards drawn only on screen, so they're left out for now.
+- On Caveduck one bubble is also one turn, and the greeting is saved too. The expression picture becomes an image paragraph at the top of the reply. Creator status and player widgets are left out for now.
 - On Rofan AI one bubble is also one turn, and the greeting is saved too. `{{user}}` and `{{char}}` in the text are replaced with the names, as on screen, and the expression picture becomes an image paragraph at the top of the reply. The greeting, names and pictures come from reading the chat page once more.
 - Scene header lines `**└ place | cast**` are not read as speakers; they stay one bold line, and TXT wraps them as `[└ place | cast]`. A `유저 | "line"` (user) line written by the AI gets **My character** in TXT.
 

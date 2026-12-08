@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.11.0
+// @version      1.11.1
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -1225,22 +1225,16 @@ ${transcript}
   //   GET /v1/chat/chats/<방>/messages?limit=N&before_index=K → { messages: [오래된 것부터], next_before_index }
   // next_before_index 는 이 페이지에서 가장 작은 index, 더 없으면 null. 첫 인사말은 메시지가 아니라
   // 방 정보(GET /v1/chat/chats/<방>)의 start_setting.start_message 에 있다.
-  // 본문 표시: {{img::주소}} = 그림, <br> = 줄바꿈, <StatusBar … /> 같은 대문자 태그 = 제작자 상태창.
+  // 본문 표시: {{img::주소}} = 그림, <br> = 줄바꿈, <StatusBar … /> 같은 대문자 태그 = 제작자 상태창(위젯).
+  // 위젯은 화면에서만 그려지는 카드라 일단 저장하지 않는다(케이브덕과 같다).
   const TEAPOT_PAGE = 100;
   const TEAPOT_IMAGE = /\{\{img::([^}\s]+)\}\}/g;
   const TEAPOT_COMPONENT = /<([A-Z][\w.]*)((?:\s+[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*\/>/g;
   const TEAPOT_PIECE = new RegExp(TEAPOT_IMAGE.source + '|' + TEAPOT_COMPONENT.source, 'g');
 
-  // 상태창은 화면에서만 그려진다. 값은 버리지 않고 `이름: 값` 줄로 코드 블록에 담는다(티팟 · 케이브덕).
-  // 값 속 줄바꿈은 ' / '로 잇고, 코드 블록을 닫아 버리는 ```는 '''로 바꾼다.
-  const fieldBlock = (name, pairs) => ['```' + name,
-    ...pairs.map(([key, value]) => key + ': ' + String(value).replace(/\s*\r?\n\s*/g, ' / ').replace(/`{3,}/g, "'''")), '```'].join('\n');
-  const teapotComponent = (name, attrs) => fieldBlock(name,
-    [...attrs.matchAll(/([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g)].map(m => [m[1], m[2] ?? m[3] ?? m[4]?.trim() ?? 'true']));
-
-  // 그림 · 상태창은 그 줄에서 떼어 바로 다음 단락으로 옮기고 앞뒤를 빈 줄로 띄운다(플레이툰과 같은 까닭 —
+  // 그림은 그 줄에서 떼어 바로 다음 단락으로 옮기고 앞뒤를 빈 줄로 띄운다(플레이툰과 같은 까닭 —
   // *지문* 안에 두거나 글과 한 단락에 두면 깨진다). 주소가 http(s)가 아니면 표시를 그대로 남긴다.
-  // `"대사"<br>` 바로 뒤 줄바꿈은 <br>과 같은 한 번의 줄바꿈이다.
+  // 위젯 태그는 지우고 그 자리를 단락 경계로 둔다. `"대사"<br>` 바로 뒤 줄바꿈은 <br>과 같은 한 번의 줄바꿈이다.
   function teapotBody(text) {
     if (typeof text !== 'string') return '';
     const body = text.replace(/<br\s*\/?>[ \t]*(?:\r?\n)?/gi, '\n');
@@ -1252,7 +1246,7 @@ ${transcript}
       const rest = line.replace(new RegExp('([ \\t]*)(?:' + TEAPOT_PIECE.source + ')([ \\t]*)', 'g'),
         (all, before, url, name, attrs, after) => {
           if (url && !imageDestination(url)) return all;
-          blocks.push(url ? '![](' + url + ')' : teapotComponent(name, attrs));
+          blocks.push(url ? '![](' + url + ')' : '');
           return before && after ? ' ' : '';
         }).trimEnd();
       if (!blocks.length) return line;
@@ -1291,7 +1285,8 @@ ${transcript}
   //   GET /api/chat/sessions/<방>/chats?page_size=N[&chat_id=<커서>] → { chats: [최신 먼저], has_next }
   // 커서는 이 페이지에서 가장 오래된 chat id, has_next 면 더 오래된 것이 있다. page_size 는 100까지 된다.
   // 첫 대화(greeting)는 인사말이고 query 는 자리 채움('...')이라 유저 메시지로 넣지 않는다.
-  // 표정 그림(media)은 답 맨 앞 그림 단락, 제작자 상태창 값 · 플레이어 위젯 값은 답 뒤 코드 블록으로 둔다.
+  // 표정 그림(media)은 답 맨 앞 그림 단락으로 둔다. 제작자 상태창 · 플레이어 위젯 값(creator_widget_value ·
+  // player_widget_template_value)은 화면에서만 그려지는 카드라 일단 저장하지 않는다.
   const CAVEDUCK_PAGE = 100;
   function caveduckText(value, langs) {
     if (typeof value === 'string') return value;
@@ -1299,9 +1294,6 @@ ${transcript}
     for (const lang of langs) if (typeof value[lang] === 'string' && value[lang].trim()) return value[lang];
     return Object.values(value).find(text => typeof text === 'string' && text.trim()) || '';
   }
-  const caveduckFields = values => values && typeof values === 'object' && !Array.isArray(values)
-    ? Object.entries(values).filter(([, value]) => value !== null && value !== undefined && typeof value !== 'object' && String(value).trim())
-    : [];
   function caveduckRows(page) {
     const rows = [];
     const chats = Array.isArray(page?.chats) ? page.chats : [];
@@ -1318,10 +1310,6 @@ ${transcript}
       }
       const answer = caveduckText(data.answer, langs);
       if (answer.trim()) parts.push(answer);
-      for (const [name, values] of [['status', data.creator_widget_value], ['player', data.player_widget_template_value]]) {
-        const pairs = caveduckFields(values);
-        if (pairs.length) parts.push(fieldBlock(name, pairs));
-      }
       if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n') });
       const query = data.greeting ? '' : caveduckText(data.query, langs);
       if (query.trim()) rows.push({ _id: key + ':user', groupId: key, role: 'user', content: query });
@@ -1380,7 +1368,7 @@ ${transcript}
   const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
   const CAVEDUCK = /(?:^|\.)caveduck\.io$/.test(location.hostname);
   const ROFAN = /(?:^|\.)rofan\.ai$/.test(location.hostname);
-  const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK || ROFAN;   // 저장 버튼을 머리글에 두는 곳
+  const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK || ROFAN;   // 크랙 밖 사이트(저장 버튼은 입력창 버튼 줄)
   const TURN_BUBBLE = TEAPOT || CAVEDUCK || ROFAN;              // 말풍선 하나 = 턴 하나(유저 + AI)
   const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]'
     : CAVEDUCK ? 'div[id^="chat-message-"]' : ROFAN ? 'div[data-turn="true"]' : '[data-message-group-id]';
@@ -1580,11 +1568,14 @@ ${transcript}
   dock.innerHTML = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--icon_secondary,currentColor)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg><span class="whitespace-nowrap overflow-hidden text-ellipsis typo-text-sm_leading-none_medium"></span>`;
   const plus = document.createElement('button');
   plus.type = 'button';
-  plus.textContent = '+';
+  // 입력창 버튼 줄의 그림 크기에 맞춘 ψ. 새 사이트에선 옆 그림보다 살짝 흐린 회색, 크랙은 옆 그림 색 그대로.
+  const psi = size => '<span aria-hidden="true" style="display:inline-block;min-width:' + size + 'px;' +
+    'font:500 ' + (size + 2) + 'px/1 Georgia,\'Times New Roman\',serif;text-align:center;' +
+    'color:' + (HEADER_SITE ? '#9ca3af' : 'inherit') + '">ψ</span>';
+  plus.innerHTML = psi(PLAITOON || CAVEDUCK ? 18 : 16);
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
   if (HEADER_SITE) {
-    plus.innerHTML = '<span aria-hidden="true" style="display:inline-block;width:20px;font:500 20px/20px Georgia,\'Times New Roman\',serif;text-align:center">ψ</span>';
     $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : TEAPOT ? 'panel.aria.teapot'
       : CAVEDUCK ? 'panel.aria.caveduck' : 'panel.aria.rofan';
   }
@@ -1598,26 +1589,43 @@ ${transcript}
       (!el.checkVisibility || el.checkVisibility({opacityProperty:true, visibilityProperty:true}));
   }
 
-  // 플레이툰: 머리글 오른쪽 '대화 검색' 버튼 앞에 둔다. 영어 화면 등에서 이름이 달라도 돋보기 그림으로 찾는다.
-  // 티팟: 머리글 오른쪽 '채팅 설정'(톱니) 버튼 앞에 둔다. 케이브덕: 머리글 오른쪽 '설정'(톱니) 버튼 앞에 둔다.
-  // 로판AI: 머리글 오른쪽 회색 그림 버튼 두 개 중 앞의 것 앞에 둔다.
-  const plaitoonSearch = 'button[aria-label="대화 검색"], button:has(> svg.lucide-search)';
-  const teapotSettings = 'header button[aria-label="채팅 설정"], header button[aria-label="Chat settings"]';
-  const caveduckSettings = 'header button:has(svg.lucide-settings)';
-  const rofanTools = 'header button:has(> svg.text-gray-300)';
-  function placeHeader() {
+  // 저장 버튼(ψ)은 입력창 아래 버튼 줄에 둔다. 모양(class)은 옆 버튼 것을 빌린다. 그림으로 찾아 화면 언어와 무관하다.
+  //   플레이툰: 상황 설명(*) · 단축어(/) 묶음 끝.   케이브덕: 더 보기 · 모델 · 메모리 · 단축어 묶음 끝.
+  //   티팟: 사진 첨부 버튼 뒤.                      로판AI: 오른쪽 별표(*) 버튼 앞.
+  // 못 찾으면 화면 오른쪽 아래에 띄운다.
+  const inputTool = PLAITOON ? 'svg.lucide-asterisk' : TEAPOT ? 'svg.lucide-image-plus'
+    : CAVEDUCK ? 'div.order-first.overflow-x-auto' : 'form svg.fill-neutral-400';
+  function inputSpot() {
+    const low = el => inLayout(el) && el.getBoundingClientRect().top > innerHeight / 2;
+    const pick = selector => Array.from(document.querySelectorAll(selector)).find(low);
+    if (PLAITOON) {
+      const look = pick('button:has(> svg.lucide-asterisk)');
+      return look && { look, at: look.parentElement, how: 'append' };
+    }
+    if (CAVEDUCK) {
+      const row = pick('div.order-first.overflow-x-auto');
+      const look = row && Array.from(row.querySelectorAll('button')).filter(b => b !== plus).at(-1);
+      return look && { look, at: row, how: 'append' };
+    }
+    const look = pick(TEAPOT ? 'button:has(> svg.lucide-image-plus)' : 'form button:has(svg.fill-neutral-400)');
+    if (!look) return null;
+    if (TEAPOT) return { look, at: look, how: 'after' };
+    // 로판AI 별표 버튼은 가로줄(flex)이 아닌 칸에 한 겹 싸여 있다 → 그 칸 앞에 둔다.
+    const wrapped = !/flex/.test(getComputedStyle(look.parentElement).display);
+    return { look, at: wrapped ? look.parentElement : look, how: 'before' };
+  }
+  function placeInput() {
     if (dock.parentElement) dock.remove();
-    let search = null;
-    try {
-      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : CAVEDUCK ? caveduckSettings
-        : ROFAN ? rofanTools : plaitoonSearch))
-        .find(el => inLayout(el) && el.getBoundingClientRect().top < innerHeight / 3);
-    } catch {}
-    if (search) {
-      if (search.previousElementSibling !== plus) search.before(plus);
-      if (plus.className !== search.className) plus.className = search.className;
+    let spot = null;
+    try { spot = inputSpot(); } catch {}
+    if (spot) {
+      const { look, at, how } = spot;
+      if (how === 'append' && at.lastElementChild !== plus) at.append(plus);
+      else if (how === 'after' && at.nextElementSibling !== plus) at.after(plus);
+      else if (how === 'before' && at.previousElementSibling !== plus) at.before(plus);
+      if (plus.className !== look.className) plus.className = look.className;
     } else if (plus.parentElement !== document.body) document.body.append(plus);
-    const style = search ? 'display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;cursor:pointer'
+    const style = spot ? 'cursor:pointer'
       : 'position:fixed;right:8px;bottom:16vh;z-index:2147483599;width:36px;height:36px;border-radius:999px;' +
         'display:inline-flex;align-items:center;justify-content:center;border:1px solid #8886;background:#fff2;color:inherit;cursor:pointer';
     if ((plus.getAttribute('style') || '') !== style) plus.setAttribute('style', style);
@@ -1627,7 +1635,7 @@ ${transcript}
 
   function place() {
     if (!room) return;
-    if (HEADER_SITE) { placeHeader(); return; }
+    if (HEADER_SITE) { placeInput(); return; }
     const visible = selector => Array.from(document.querySelectorAll(selector)).find(inLayout);
     // Insert before a native settings row so other addons can still insert after User Note.
     const settings = Array.from(document.querySelectorAll('div[role="button"]'));
@@ -2188,11 +2196,7 @@ ${transcript}
   host.hidden = true; syncRoom();
   let frame = 0;
   let needsPlace = false, needsDecorate = false;
-  const toolButton = PLAITOON ? 'button[aria-label="대화 검색"], svg.lucide-search'
-    : TEAPOT ? 'button[aria-label="채팅 설정"], button[aria-label="Chat settings"]'
-    : CAVEDUCK ? 'svg.lucide-settings'
-    : ROFAN ? 'header svg.text-gray-300'
-    : 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
+  const toolButton = HEADER_SITE ? inputTool : 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
   new MutationObserver(records => {
     if (room !== roomId()) needsPlace = needsDecorate = true;
     for (const record of records) {
@@ -2205,6 +2209,8 @@ ${transcript}
       }
       if (target.closest(group)) continue; // Streaming text inside a message does not replace controls.
       for (const node of [...record.addedNodes, ...record.removedNodes]) {
+        // 화면이 입력창을 다시 그리며 저장 버튼을 떼어 내면 다시 붙인다.
+        if (node === plus && !plus.isConnected) needsPlace = true;
         if (node.nodeType !== 1 || node === dock || node === plus || node === host) continue;
         if (node.matches(group) || node.querySelector(group)) needsDecorate = true;
         if (node.matches(toolButton) || node.querySelector(toolButton)) needsPlace = true;
