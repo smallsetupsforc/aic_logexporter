@@ -7,10 +7,10 @@
 // @version      1.11.0
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
-// @description  크랙 · 플레이툰 · 티팟 · 케이브덕 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
-// @description:en Save a whole Crack, Plaitoon, Teapot or Caveduck chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
-// @description:ja クラック・Plaitoon・Teapot・Caveduck のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
-// @description:zh-CN 将 Crack、Plaitoon、Teapot 或 Caveduck 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
+// @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
+// @description:en Save a whole Crack, Plaitoon, Teapot, Caveduck or Rofan AI chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
+// @description:ja クラック・Plaitoon・Teapot・Caveduck・ロファンAI のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
+// @description:zh-CN 将 Crack、Plaitoon、Teapot、Caveduck 或 Rofan AI 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
 // @match        https://crack.wrtn.ai/*
 // @match        https://www.plaitoon.com/*
 // @match        https://plaitoon.com/*
@@ -18,6 +18,8 @@
 // @match        https://www.teapotchat.com/*
 // @match        https://caveduck.io/*
 // @match        https://www.caveduck.io/*
+// @match        https://rofan.ai/*
+// @match        https://www.rofan.ai/*
 // @grant        GM_xmlhttpRequest
 // @connect      crack-api.wrtn.ai
 // @run-at       document-idle
@@ -92,6 +94,11 @@
       'err.c.status': '케이브덕 응답 {n} · 잠시 뒤 다시 시도해 줘.',
       'err.c.format': '케이브덕 대화 응답을 읽지 못했어.',
       'err.c.timeout': '케이브덕 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'panel.aria.rofan': '로판AI 로그 저장', 'title.rofan': '로판AI',
+      'err.r.login': '로판AI 로그인 후 새로고침해 줘.',
+      'err.r.status': '로판AI 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.r.format': '로판AI 대화 응답을 읽지 못했어.',
+      'err.r.timeout': '로판AI 응답 시간이 초과됐어. 다시 시도해 줘.',
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
@@ -155,6 +162,11 @@
       'err.c.status': 'Caveduck responded {n} · try again in a moment.',
       'err.c.format': 'Couldn\'t read the Caveduck chat response.',
       'err.c.timeout': 'Caveduck took too long to respond. Try again.',
+      'panel.aria.rofan': 'Rofan AI log export', 'title.rofan': 'Rofan AI',
+      'err.r.login': 'Log in to Rofan AI, then reload.',
+      'err.r.status': 'Rofan AI responded {n} · try again in a moment.',
+      'err.r.format': 'Couldn\'t read the Rofan AI chat response.',
+      'err.r.timeout': 'Rofan AI took too long to respond. Try again.',
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
@@ -218,6 +230,11 @@
       'err.c.status': 'Caveduck の応答 {n} · 少し待ってからもう一度試してください。',
       'err.c.format': 'Caveduck の会話の応答を読めませんでした。',
       'err.c.timeout': 'Caveduck の応答がタイムアウトしました。もう一度試してください。',
+      'panel.aria.rofan': 'ロファンAI のログ保存', 'title.rofan': 'ロファンAI',
+      'err.r.login': 'ロファンAI にログインしてから再読み込みしてください。',
+      'err.r.status': 'ロファンAI の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.r.format': 'ロファンAI の会話の応答を読めませんでした。',
+      'err.r.timeout': 'ロファンAI の応答がタイムアウトしました。もう一度試してください。',
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
@@ -281,6 +298,11 @@
       'err.c.status': 'Caveduck 返回 {n} · 请稍后重试。',
       'err.c.format': '无法读取 Caveduck 的聊天响应。',
       'err.c.timeout': 'Caveduck 响应超时。请重试。',
+      'panel.aria.rofan': '保存 Rofan AI 记录', 'title.rofan': 'Rofan AI',
+      'err.r.login': '请登录 Rofan AI 后刷新页面。',
+      'err.r.status': 'Rofan AI 返回 {n} · 请稍后重试。',
+      'err.r.format': '无法读取 Rofan AI 的聊天响应。',
+      'err.r.timeout': 'Rofan AI 响应超时。请重试。',
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
@@ -1307,23 +1329,78 @@ ${transcript}
     const oldest = chats.at(-1)?.id;
     return { messages: rows, nextCursor: page?.has_next && oldest !== null && oldest !== undefined ? String(oldest) : null };
   }
+
+  // ── 로판AI ──
+  // 같은 사이트 API(로그인 쿠키). 기록 하나(log)가 한 턴이다: 유저 입력 user_chat + 답 bot_chat.
+  //   POST /api/chat/GetChatLogs { chatId, beforeTimestamp, limit } → [오래된 것 먼저] (없으면 null)
+  // 커서는 이 페이지에서 가장 오래된 기록의 created, 페이지가 limit 보다 적으면 끝이다.
+  // 인사말 · 캐릭터 이름 · 표정 그림은 방 화면 HTML의 __NEXT_DATA__ 에 있다. 글의 {{user}} · {{char}} 는 이름으로 바꾼다.
+  // 표정(emotion)은 그림 ID다. 그림을 찾으면 답 맨 앞 그림 단락으로 둔다.
+  const ROFAN_PAGE = 100;
+  function rofanSetup(page) {
+    const data = String(page ?? '').match(/<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+    let props = null;
+    try { props = JSON.parse(data ?? 'null')?.props?.pageProps; } catch {}
+    const chat = props?.oriChatData && typeof props.oriChatData === 'object' ? props.oriChatData : {};
+    const text = value => typeof value === 'string' ? value : '';
+    const assets = new Map();
+    for (const asset of Array.isArray(props?.botAssets) ? props.botAssets : []) {
+      if (asset?.asset_id !== null && asset?.asset_id !== undefined && typeof asset.image === 'string') {
+        assets.set(String(asset.asset_id), { image: asset.image, name: text(asset.emotion) });
+      }
+    }
+    return { char: text(chat.char), user: text(chat.user), greeting: text(chat.first_message), assets };
+  }
+  const rofanFill = (value, setup) => (typeof value === 'string' ? value : '')
+    .replace(/\{\{\s*(user|char)\s*\}\}/gi, (whole, who) => setup?.[who.toLowerCase()]?.trim() ? setup[who.toLowerCase()] : whole);
+  function rofanRows(logs, setup) {
+    const list = (Array.isArray(logs) ? logs : []).filter(log => log && log.log_id !== null && log.log_id !== undefined)
+      .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')));
+    const last = (Array.isArray(logs) ? logs.length : 0) < ROFAN_PAGE;
+    const rows = [];
+    if (last && setup?.greeting?.trim()) rows.push({ _id: 'greeting', groupId: 'greeting', role: 'assistant', content: rofanFill(setup.greeting, setup) });
+    for (const log of list) {
+      const key = String(log.log_id);
+      const user = rofanFill(log.user_chat, setup);
+      if (user.trim()) rows.push({ _id: key + ':user', groupId: key, role: 'user', content: user });
+      const parts = [];
+      const picture = setup?.assets?.get?.(String(log.emotion));
+      if (picture && imageDestination(picture.image)) parts.push('![' + picture.name.replace(/[\[\]\r\n]/g, '') + '](' + picture.image + ')');
+      const answer = rofanFill(log.bot_chat, setup);
+      if (answer.trim()) parts.push(answer);
+      if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n') });
+    }
+    const oldest = list[0]?.created;
+    return { messages: rows.reverse(), nextCursor: last || !oldest ? null : String(oldest) };
+  }
   // @@TEXT_END
 
-  // 크랙 · 플레이툰 · 티팟 · 케이브덕은 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
+  // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
   const PLAITOON = /(?:^|\.)plaitoon\.com$/.test(location.hostname);
   const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
   const CAVEDUCK = /(?:^|\.)caveduck\.io$/.test(location.hostname);
-  const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK;   // 저장 버튼을 머리글에 두는 곳
-  const TURN_BUBBLE = TEAPOT || CAVEDUCK;               // 말풍선 하나 = 턴 하나(유저 + AI)
+  const ROFAN = /(?:^|\.)rofan\.ai$/.test(location.hostname);
+  const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK || ROFAN;   // 저장 버튼을 머리글에 두는 곳
+  const TURN_BUBBLE = TEAPOT || CAVEDUCK || ROFAN;              // 말풍선 하나 = 턴 하나(유저 + AI)
   const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]'
-    : CAVEDUCK ? 'div[id^="chat-message-"]' : '[data-message-group-id]';
+    : CAVEDUCK ? 'div[id^="chat-message-"]' : ROFAN ? 'div[data-turn="true"]' : '[data-message-group-id]';
+  // 로판AI 말풍선에는 ID 속성이 없다. 화면(React)이 말풍선에 붙인 key 가 기록 ID(log_id)다.
+  function rofanKey(el) {
+    const name = Object.keys(el).find(key => key.startsWith('__reactFiber$'));
+    let fiber = name ? el[name] : null;
+    for (let depth = 0; fiber && depth < 4; depth++, fiber = fiber.return) {
+      if (typeof fiber.key === 'string' && fiber.key) return fiber.key;
+    }
+    return undefined;
+  }
   // 말풍선 → 원문 ID. 플레이툰은 말풍선 id 가 message-<메시지 ID>, 티팟은 data-message-id 가 턴 ID(인사말은 start-…),
   // 케이브덕은 id 가 chat-message-<대화 ID>다.
   const groupKey = el => !el ? undefined : PLAITOON ? el.id.slice('message-'.length)
-    : TEAPOT ? el.dataset.messageId : CAVEDUCK ? el.id.slice('chat-message-'.length) : el.dataset.messageGroupId;
+    : TEAPOT ? el.dataset.messageId : CAVEDUCK ? el.id.slice('chat-message-'.length)
+    : ROFAN ? rofanKey(el) : el.dataset.messageGroupId;
   const roomId = () => PLAITOON
     ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?rooms\/([\w-]+)\/?$/i)?.[1]
-    : TEAPOT ? location.pathname.match(/^\/chat\/([\w-]+)\/?$/)?.[1]
+    : TEAPOT || ROFAN ? location.pathname.match(/^\/chat\/([\w-]+)\/?$/)?.[1]
     : CAVEDUCK ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?talk\/([\w-]+)\/?$/i)?.[1]
     : location.pathname.match(/^\/stories\/[\w-]+\/episodes\/([\w-]+)\/?$/)?.[1];
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -1508,7 +1585,8 @@ ${transcript}
   plus.className = toolbarClass;
   if (HEADER_SITE) {
     plus.innerHTML = ICON_DOC.replace('width="18" height="18"', 'width="20" height="20"');
-    $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : TEAPOT ? 'panel.aria.teapot' : 'panel.aria.caveduck';
+    $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : TEAPOT ? 'panel.aria.teapot'
+      : CAVEDUCK ? 'panel.aria.caveduck' : 'panel.aria.rofan';
   }
   document.body.append(host);
   let position = 'side';
@@ -1522,14 +1600,17 @@ ${transcript}
 
   // 플레이툰: 머리글 오른쪽 '대화 검색' 버튼 앞에 둔다. 영어 화면 등에서 이름이 달라도 돋보기 그림으로 찾는다.
   // 티팟: 머리글 오른쪽 '채팅 설정'(톱니) 버튼 앞에 둔다. 케이브덕: 머리글 오른쪽 '설정'(톱니) 버튼 앞에 둔다.
+  // 로판AI: 머리글 오른쪽 회색 그림 버튼 두 개 중 앞의 것 앞에 둔다.
   const plaitoonSearch = 'button[aria-label="대화 검색"], button:has(> svg.lucide-search)';
   const teapotSettings = 'header button[aria-label="채팅 설정"], header button[aria-label="Chat settings"]';
   const caveduckSettings = 'header button:has(svg.lucide-settings)';
+  const rofanTools = 'header button:has(> svg.text-gray-300)';
   function placeHeader() {
     if (dock.parentElement) dock.remove();
     let search = null;
     try {
-      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : CAVEDUCK ? caveduckSettings : plaitoonSearch))
+      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : CAVEDUCK ? caveduckSettings
+        : ROFAN ? rofanTools : plaitoonSearch))
         .find(el => inLayout(el) && el.getBoundingClientRect().top < innerHeight / 3);
     } catch {}
     if (search) {
@@ -1727,10 +1808,33 @@ ${transcript}
     return caveduckRows(page);
   }
 
+  // 로판AI: 같은 사이트 API라 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
+  // 인사말 · 이름 · 표정 그림은 방 화면 HTML에서 한 번만 읽는다. 화면 안 다른 값은 쓰지 않고 버린다.
+  let rofanCache = null;   // { room, setup }
+  async function rofanPage(id, cursor) {
+    if (rofanCache?.room !== id) {
+      const response = await plaitoonRequest('/chat/' + encodeURIComponent(id), { headers: { Accept: 'text/html' } }, 'err.r.timeout');
+      const setup = rofanSetup(response.ok ? await response.text() : '');
+      rofanCache = { room: id, setup };
+    }
+    const response = await plaitoonRequest('/api/chat/GetChatLogs', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId: id, beforeTimestamp: cursor || null, limit: ROFAN_PAGE })
+    }, 'err.r.timeout');
+    if (response.status === 401 || response.status === 403) throw Error(t('err.r.login'));
+    if (response.status !== 200) throw Error(t('err.r.status', { n: response.status }));
+    let logs;
+    try { logs = await response.json(); } catch { throw Error(t('err.r.format')); }
+    if (logs !== null && !Array.isArray(logs)) throw Error(t('err.r.format'));
+    return rofanRows(logs, rofanCache.setup);
+  }
+
   function requestPage(id, cursor) {
     if (PLAITOON) return plaitoonPage(id, cursor);
     if (TEAPOT) return teapotPage(id, cursor);
     if (CAVEDUCK) return caveduckPage(id, cursor);
+    if (ROFAN) return rofanPage(id, cursor);
     const cookie = document.cookie.split(/;\s*/).find(c => c.startsWith('access_token='));
     if (!cookie) throw Error(t('err.login'));
     const url = new URL('https://crack-api.wrtn.ai/crack-gen/v3/chats/' + encodeURIComponent(id) + '/messages');
@@ -1843,6 +1947,13 @@ ${transcript}
       }
       return t('title.caveduck');
     }
+    if (ROFAN) {
+      // 화면 제목은 '<캐릭터> x <내 이름> | 로판 AI' 꼴이다. 캐릭터 이름을 쓴다.
+      const name = rofanCache?.room === room ? rofanCache.setup.char.trim() : '';
+      const head = document.title.replace(/\s*\|[^|]*$/, '');
+      const cut = head.lastIndexOf(' x ');
+      return name || (cut > 0 ? head.slice(0, cut) : head).trim() || t('title.rofan');
+    }
     // Match the current room even when its header is still updating after navigation.
     const path = location.pathname.replace(/\/$/, '');
     for (const link of document.querySelectorAll('a[class*="chat-list-item"]')) {
@@ -1917,6 +2028,7 @@ ${transcript}
             ? Array.from(el.querySelectorAll('.markdown-container'), part => part.innerText).join('\n')
             : TEAPOT ? (el.querySelector('[data-capture-speaker="llm"]') || el).innerText
             : CAVEDUCK ? el.innerText
+            : ROFAN ? (el.lastElementChild || el).innerText
             : el.querySelector('.wrtn-markdown')?.innerText || '';
           // 플레이툰 말풍선은 원문 ID를 그대로 갖고 있어 본문 대조 없이 바로 찾는다.
           // 티팟 · 케이브덕 말풍선 하나 = 턴 하나(유저 + AI). 시작은 그 턴의 첫 메시지, 끝은 마지막 메시지다.
@@ -2079,6 +2191,7 @@ ${transcript}
   const toolButton = PLAITOON ? 'button[aria-label="대화 검색"], svg.lucide-search'
     : TEAPOT ? 'button[aria-label="채팅 설정"], button[aria-label="Chat settings"]'
     : CAVEDUCK ? 'svg.lucide-settings'
+    : ROFAN ? 'header svg.text-gray-300'
     : 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
   new MutationObserver(records => {
     if (room !== roomId()) needsPlace = needsDecorate = true;

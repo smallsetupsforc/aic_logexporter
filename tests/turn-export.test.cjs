@@ -10,7 +10,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -358,7 +358,8 @@ async function test() {
   await plaitoon();
   await teapot();
   await caveduck();
-  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 · 케이브덕 검증 통과');
+  await rofan();
+  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 · 케이브덕 · 로판AI 검증 통과');
 }
 
 // 플레이툰. 실제 대화는 올리지 않는다 — 아래는 꾸며 낸 대화로 응답 꼴만 실물과 같게 맞췄다.
@@ -577,6 +578,65 @@ async function caveduck() {
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^도하｜"불 켜 줘\."$/m);
   assert.ok(!/날씨|퀘스트|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
+}
+
+// 로판AI. 꾸며 낸 대화 — 응답 꼴(기록 하나 = user_chat + bot_chat, 오래된 것 먼저, created 커서)만 실물과 같다.
+async function rofan() {
+  const props = { chatId: 'room', cookies: 'secret=1', userData: { user_id: 'u' },
+    oriChatData: { chat_id: 'room', char: '등대지기 세라', user: '도하', chat_title: null,
+      first_message: '*안개 낀 밤, 세라가 문을 열었다.*\n\n{{user}}, 어서 와요. 나는 {{ char }}.' },
+    botAssets: [{ asset_id: 'a-smile', image: 'https://img.example/sera-smile.webp', emotion: '미소', status: 'public' },
+      { asset_id: 'a-bad', image: 'javascript:alert(1)', emotion: 'x' }] };
+  const html = '<html><head></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">' +
+    JSON.stringify({ props: { pageProps: props }, page: '/chat/[id]' }) + '</script></body></html>';
+  const setup = api.rofanSetup(html);
+  assert.deepEqual(Object.keys(setup), ['char', 'user', 'greeting', 'assets'], '화면 값 중 이름 · 인사말 · 그림만 쓴다');
+  assert.equal(setup.char, '등대지기 세라');
+  assert.equal(setup.assets.size, 2);
+  const empty = api.rofanSetup('<html>없음</html>');
+  assert.equal(empty.greeting, '');
+
+  const log = (n, user, bot, emotion = 'a-smile') => ({ pk: n, log_id: 'log-' + n, chat_id: 'room', user_chat: user, bot_chat: bot,
+    emotion, status: 'open', created: new Date(Date.UTC(2041, 10, 2, 12) + n * 60000).toISOString() });
+  // 한 페이지가 가득 차면(ROFAN_PAGE) 더 오래된 것이 있다 → 커서 = 가장 오래된 created, 인사말은 아직 없다
+  const full = Array.from({ length: api.ROFAN_PAGE }, (_, i) => log(i + 3, '"' + (i + 3) + '"', '*' + (i + 3) + '*'));
+  const page = api.rofanRows(full, setup);
+  assert.equal(page.nextCursor, full[0].created);
+  assert.equal(page.messages[0]._id, 'log-' + (api.ROFAN_PAGE + 2), '최신 먼저');
+  assert.ok(!page.messages.some(m => m._id === 'greeting'));
+  // 마지막 페이지(덜 참) → 인사말을 맨 앞에, 커서 없음. {{user}} · {{char}} 는 이름으로
+  const older = [log(2, '*문을 두드린다*\n{{user}}는 기다렸다.', '"누구세요, {{user}}?"', 'a-bad'), log(1, '', '*바람이 불었다.*', 'none')];
+  const last = api.rofanRows(older, setup);
+  assert.equal(last.nextCursor, null);
+  assert.deepEqual(Array.from(last.messages, m => m._id), ['log-2', 'log-2:user', 'log-1', 'greeting'], '순서가 뒤섞여 와도 created 로 맞춘다');
+  assert.equal(last.messages.at(-1).content, '*안개 낀 밤, 세라가 문을 열었다.*\n\n도하, 어서 와요. 나는 등대지기 세라.');
+  assert.equal(last.messages[0].content, '"누구세요, 도하?"', 'http 가 아닌 그림은 넣지 않는다');
+  assert.equal(last.messages[1].content, '*문을 두드린다*\n도하는 기다렸다.');
+  assert.deepEqual(Array.from(api.rofanRows(null, setup).messages, m => m._id), ['greeting'], '빈 페이지(null) = 끝, 인사말만');
+  assert.equal(api.rofanRows([{ log_id: null }, null], {}).messages.length, 0);
+  assert.equal(api.rofanRows([log(1, '{{user}}', 'x')], { assets: new Map() }).messages[1].content, '{{user}}', '이름을 모르면 그대로');
+  const pictured = api.rofanRows([log(5, '"불 켜 줘."', '*세라가 고개를 끄덕였다.*\n\n"알았어요."')], setup);
+  assert.equal(pictured.messages[0].content, '![미소](https://img.example/sera-smile.webp)\n\n*세라가 고개를 끄덕였다.*\n\n"알았어요."', '표정 그림이 맨 앞 단락');
+
+  // 수집 → 오래된 순서, 턴 앵커
+  const asked = [];
+  scope.requestPage = async (_, cursor) => { asked.push(cursor ?? null); return cursor ? last : page; };
+  const rows = await api.history('room', () => {}, null);
+  assert.deepEqual(asked, [null, full[0].created]);
+  assert.deepEqual(Array.from(rows.slice(0, 5), r => r.id), ['greeting', 'log-1', 'log-2:user', 'log-2', 'log-3:user']);
+  assert.equal(rows.length, 4 + api.ROFAN_PAGE * 2);
+  assert.equal(api.findStart(rows, { turn: true, groupId: 'log-2' }), 2);
+  assert.equal(api.findEndBoundary(rows, 1, { turn: true, groupId: 'log-2' }), 4);
+
+  // 저장 형식
+  scope.requestPage = async () => pictured;
+  const pair = (await api.history('room', () => {}, null)).slice(1);
+  assert.deepEqual(Array.from(pair, r => r.id), ['log-5:user', 'log-5']);
+  const htmlOut = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(htmlOut, /<img src="https:\/\/img\.example\/sera-smile\.webp" alt="미소"/);
+  const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(txt, /^도하｜"불 켜 줘\."$/m);
+  assert.ok(!/\*/.test(txt), 'TXT엔 별표 없음');
 }
 
 test().catch(error => { console.error(error); process.exitCode = 1; });
