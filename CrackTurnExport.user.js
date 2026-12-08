@@ -4,14 +4,18 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.10.0
+// @version      1.11.0
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
-// @description  방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
-// @description:en Save a whole Crack chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
-// @description:ja クラックのチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
-// @description:zh-CN 将 Crack 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
+// @description  크랙 · 플레이툰 · 티팟 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
+// @description:en Save a whole Crack, Plaitoon or Teapot chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
+// @description:ja クラック・Plaitoon・Teapot のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
+// @description:zh-CN 将 Crack、Plaitoon 或 Teapot 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
 // @match        https://crack.wrtn.ai/*
+// @match        https://www.plaitoon.com/*
+// @match        https://plaitoon.com/*
+// @match        https://teapotchat.com/*
+// @match        https://www.teapotchat.com/*
 // @grant        GM_xmlhttpRequest
 // @connect      crack-api.wrtn.ai
 // @run-at       document-idle
@@ -23,7 +27,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.10.0';
+  const EXPORTER = 'crack-turn-export 1.11.0';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -70,6 +74,17 @@
       'err.noMessages': '이 방에 저장할 메시지가 없어.',
       'err.endLink': '종료 말풍선과 원문을 연결할 수 없어. 여기까지 체크를 다시 해 줘.',
       'err.endBefore': '종료 말풍선이 시작 말풍선보다 앞에 있어. 체크 순서를 확인해 줘.',
+      'panel.aria.plaitoon': '플레이툰 로그 저장', 'title.plaitoon': '플레이툰',
+      'err.p.status': '플레이툰 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.p.format': '플레이툰 대화 응답을 읽지 못했어. 로그인 상태를 확인하고 새로고침해 줘.',
+      'err.p.action': '플레이툰 화면에서 대화 불러오기 기능을 찾지 못했어. 새로고침한 뒤 다시 시도해 줘.',
+      'err.p.timeout': '플레이툰 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'panel.aria.teapot': '티팟 로그 저장', 'title.teapot': '티팟',
+      'err.t.login': '티팟 로그인 정보를 찾지 못했어. 로그인한 뒤 새로고침해 줘.',
+      'err.t.expired': '티팟 로그인이 만료됐어. 새로고침한 뒤 다시 시도해 줘.',
+      'err.t.status': '티팟 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.t.format': '티팟 대화 응답을 읽지 못했어.',
+      'err.t.timeout': '티팟 응답 시간이 초과됐어. 다시 시도해 줘.',
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
@@ -117,6 +132,17 @@
       'err.noMessages': 'This chat has no messages to save.',
       'err.endLink': 'Couldn\'t match the end message to the original. Check "End here" again.',
       'err.endBefore': 'The end message comes before the start message. Check the order.',
+      'panel.aria.plaitoon': 'Plaitoon log export', 'title.plaitoon': 'Plaitoon',
+      'err.p.status': 'Plaitoon responded {n} · try again in a moment.',
+      'err.p.format': 'Couldn\'t read the Plaitoon chat response. Check that you\'re logged in, then reload.',
+      'err.p.action': 'Couldn\'t find how this Plaitoon page loads the chat. Reload the page and try again.',
+      'err.p.timeout': 'Plaitoon took too long to respond. Try again.',
+      'panel.aria.teapot': 'Teapot log export', 'title.teapot': 'Teapot',
+      'err.t.login': 'Couldn\'t find your Teapot login. Log in, then reload.',
+      'err.t.expired': 'Your Teapot login expired. Reload the page and try again.',
+      'err.t.status': 'Teapot responded {n} · try again in a moment.',
+      'err.t.format': 'Couldn\'t read the Teapot chat response.',
+      'err.t.timeout': 'Teapot took too long to respond. Try again.',
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
@@ -164,6 +190,17 @@
       'err.noMessages': 'このチャットには保存するメッセージがありません。',
       'err.endLink': '終点のメッセージと原文を対応づけられませんでした。「ここまで」をもう一度チェックしてください。',
       'err.endBefore': '終点のメッセージが開始より前にあります。チェックの順番を確認してください。',
+      'panel.aria.plaitoon': 'Plaitoon のログ保存', 'title.plaitoon': 'Plaitoon',
+      'err.p.status': 'Plaitoon の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.p.format': 'Plaitoon の会話の応答を読めませんでした。ログイン状態を確認して再読み込みしてください。',
+      'err.p.action': 'Plaitoon の画面で会話を読み込む機能が見つかりませんでした。再読み込みしてからもう一度試してください。',
+      'err.p.timeout': 'Plaitoon の応答がタイムアウトしました。もう一度試してください。',
+      'panel.aria.teapot': 'Teapot のログ保存', 'title.teapot': 'Teapot',
+      'err.t.login': 'Teapot のログイン情報が見つかりません。ログインしてから再読み込みしてください。',
+      'err.t.expired': 'Teapot のログインの期限が切れました。再読み込みしてからもう一度試してください。',
+      'err.t.status': 'Teapot の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.t.format': 'Teapot の会話の応答を読めませんでした。',
+      'err.t.timeout': 'Teapot の応答がタイムアウトしました。もう一度試してください。',
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
@@ -211,6 +248,17 @@
       'err.noMessages': '此聊天没有可保存的消息。',
       'err.endLink': '无法将终点消息对应到原文。请重新勾选“到这里”。',
       'err.endBefore': '终点消息在起始消息之前。请检查勾选顺序。',
+      'panel.aria.plaitoon': '保存 Plaitoon 记录', 'title.plaitoon': 'Plaitoon',
+      'err.p.status': 'Plaitoon 返回 {n} · 请稍后重试。',
+      'err.p.format': '无法读取 Plaitoon 的聊天响应。请确认已登录后刷新页面。',
+      'err.p.action': '未在 Plaitoon 页面中找到加载聊天的功能。请刷新页面后重试。',
+      'err.p.timeout': 'Plaitoon 响应超时。请重试。',
+      'panel.aria.teapot': '保存 Teapot 记录', 'title.teapot': 'Teapot',
+      'err.t.login': '未找到 Teapot 的登录信息。请登录后刷新页面。',
+      'err.t.expired': 'Teapot 登录已过期。请刷新页面后重试。',
+      'err.t.status': 'Teapot 返回 {n} · 请稍后重试。',
+      'err.t.format': '无法读取 Teapot 的聊天响应。',
+      'err.t.timeout': 'Teapot 响应超时。请重试。',
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
@@ -422,6 +470,15 @@
     return null;
   }
 
+  // 장면 머리줄(플레이툰 봇 등): `** └ 제5과 지하 격리시설 … | 권도현, 한겨울**` = 장소 | 등장인물.
+  // 화자 줄이 아니다. MD · HTML은 굵은 한 줄로 다듬고(여는 ** 뒤 빈칸이 있으면 굵게 안 풀린다),
+  // TXT는 [ ]로 감싼다 — 몽몽업은 별표를 떼고 읽어서 `**└ 지하실 | 도현**`의 '└ 지하실'을 화자로 잡는다.
+  // 굵게 감싼 줄만 본다. 맨 줄 `└ 닉네임｜댓글`은 게시판 댓글이라 몽몽업이 화자로 읽는 게 맞다.
+  const SCENE = /^[ \t]*\*\*[ \t]*([└┗╰↳⤷][^\r\n*]*?[|｜│][^\r\n*]*?)[ \t]*\*\*[ \t]*$/u;
+  const sceneLine = line => SCENE.exec(line)?.[1].replace(/\*\*/g, '').trim() || null;
+  // AI가 쓴 `유저 | "대사"` · `{{user}}｜"대사"`는 유저 캐릭터의 대사다. TXT에선 내 캐릭터명으로 바꾼다.
+  const USER_SPEAKER = /^(?:유저|user|ユーザー|用户|\{\{user\}\}|<user>)$/i;
+
   const newTally = () => ({ fullwidth: 0, ascii: 0, boxdraw: 0, wavy: 0, iota: 0, hangul: 0,
     repaired: 0, narration: 0, fences: 0, images: 0 });
 
@@ -615,6 +672,8 @@
           return line.trimEnd() + ')';
         }
       }
+      const scene = sceneLine(line);
+      if (scene) return '**' + scene + '**';
       if (!user) {
         const spoken = speakerLine(line, tally);
         if (spoken !== null) {
@@ -831,8 +890,9 @@
       }
       // 닫는 별표가 빠진 통짜 지문·강조(`*그는 …`, `**…`)는 MD와 같은 규칙으로 닫는다.
       // 그대로 두면 inlineHtml 이 짝을 못 찾아 별표가 글자로 찍힌다. 글리프는 원문 그대로 둔다.
+      const scene = sceneLine(line);
       const open = /^(\*\*|\*)(?![\s*])([^*\r\n]+?)\s*$/.exec(line);
-      paragraph.push(open ? open[1] + open[2] + open[1] : line);
+      paragraph.push(scene ? '**' + scene + '**' : open ? open[1] + open[2] + open[1] : line);
     }
     flush();
     return chunks.join('\n');
@@ -967,11 +1027,14 @@ ${transcript}
     const out = [];
     for (let line of lines) {
       line =line.replace(/^(?:[ \t]{0,3}>[ \t]?)+/, '').replace(/[ \t]+$/, '');
+      const scene = sceneLine(line);
+      if (scene) { out.push('[' + scene + ']'); continue; }
       const spoken = speakerLine(line, null);
       if (spoken !== null) {
         const closed = repair?.inline ? closeSpeech(spoken) : spoken;
         const m = /^\*\*([^*\n]+)\*\*｜/.exec(closed);
-        out.push(m[1].trim() + '｜' + plainStars(closed.slice(m[0].length), false));
+        const name = m[1].trim();
+        out.push((USER_SPEAKER.test(name) ? userName : name) + '｜' + plainStars(closed.slice(m[0].length), false));
         continue;
       }
       line = plainStars(line, starStyle);
@@ -1011,10 +1074,186 @@ ${transcript}
     if (s.images) repairs.push(t('sum.images', { n: s.images }));
     return head + detail + (repairs.length ? '\n' + t('sum.repair', { parts: repairs.join(' · ') }) : '');
   }
+
+  // ── 플레이툰 ──
+  // 대화는 REST API가 아니라 Next.js 서버 액션 getChatRoomMessages 가 RSC(flight) 글로 돌려준다.
+  //   0:{"a":"$@1",…}                         답의 뿌리 — 1번 줄을 가리킨다
+  //   1:[{id, parts, role, createdAt, …}, …]   메시지 (오래된 것부터)
+  //   2:T1aef,<본문>                           긴 글. 길이는 UTF-8 바이트 수(16진)이고 줄바꿈 없이 다음 줄이 붙는다
+  // 메시지 본문은 "$2" · "$a" 처럼 줄 번호(16진)로 가리키고, '$'로 시작하는 원래 글은 '$$'로 적힌다.
+  const PLAITOON_PAGE = 100;
+  function parseFlight(text) {
+    const json = {}, texts = {};
+    let at = 0;
+    while (at < text.length) {
+      const colon = text.indexOf(':', at);
+      if (colon < 0) break;
+      const id = text.slice(at, colon).trim();
+      const sized = /^T([0-9a-f]+),/.exec(text.slice(colon + 1, colon + 12));
+      if (sized) {
+        let bytes = parseInt(sized[1], 16), end = colon + 1 + sized[0].length;
+        const begin = end;
+        while (bytes > 0 && end < text.length) {
+          const code = text.codePointAt(end);
+          bytes -= code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+          end += code > 0xffff ? 2 : 1;
+        }
+        texts[id] = text.slice(begin, end);
+        at = end;
+      } else {
+        let end = text.indexOf('\n', colon);
+        if (end < 0) end = text.length;
+        try { json[id] = JSON.parse(text.slice(colon + 1, end)); } catch { json[id] = undefined; }
+        at = end + 1;
+      }
+    }
+    const resolve = (value, depth) => {
+      if (depth > 32) return undefined;
+      if (typeof value === 'string') {
+        if (value.startsWith('$$')) return value.slice(1);
+        const ref = /^\$@?([0-9a-f]+)$/.exec(value);
+        if (ref) return ref[1] in texts ? texts[ref[1]] : resolve(json[ref[1]], depth + 1);
+        if (value.startsWith('$D')) return value.slice(2);
+        return value === '$undefined' ? undefined : value;
+      }
+      if (Array.isArray(value)) return value.map(item => resolve(item, depth + 1));
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item, depth + 1)]));
+      }
+      return value;
+    };
+    return resolve(json['0'] && 'a' in json['0'] ? json['0'].a : json['1'], 0);
+  }
+
+  // 서버 액션 ID는 배포마다 바뀐다. 방 화면 청크의 createServerReference("<ID>", …, "getChatRoomMessages")에서 찾는다.
+  const plaitoonAction = js =>
+    /createServerReference\)?\(\s*"([0-9a-f]{32,})"[^"()]*?"getChatRoomMessages"\s*\)/.exec(js)?.[1] ?? null;
+
+  // 본문의 {{image:image14}} = 캐릭터 그림. 방 화면 HTML의 flight에 이름 → 주소가 있다.
+  // 캐릭터가 여럿이라 같은 이름이 다른 그림을 가리키면 어느 쪽인지 모르므로 풀지 않는다.
+  function plaitoonAssets(page) {
+    const pushes = [...page.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)];
+    const flight = pushes.length ? pushes.map(m => { try { return JSON.parse(m[1]); } catch { return ''; } }).join('') : page;
+    const found = {};
+    const asset = /"assetName":("(?:[^"\\]|\\.)+"),"activationContext":(null|"(?:[^"\\]|\\.)*"),"assetPath":"(https:\/\/[^"\\\s]+)"/g;
+    for (const m of flight.matchAll(asset)) {
+      let name, alt;
+      try { name = JSON.parse(m[1]); alt = m[2] === 'null' ? '' : JSON.parse(m[2]); } catch { continue; }
+      if (!(name in found)) found[name] = { url: m[3], alt };
+      else if (found[name] && found[name].url !== m[3]) found[name] = null;
+    }
+    return found;
+  }
+
+  // 그림 표시는 그 줄에서 떼어 바로 다음 단락으로 옮긴다. 지문 별표 안(`*…빛났다.{{image:x}}*`)에
+  // 그대로 두면 이미지 단락 규칙이 줄을 쪼개면서 *지문*이 깨진다. 주소를 모르면 표시를 그대로 남긴다
+  // (내보내기 정리의 이미지 제거가 지운다).
+  const IMAGE_TOKEN = /\{\{image:([^}\r\n]+)\}\}/g;
+  function plaitoonBody(message, assets = {}) {
+    const body = (Array.isArray(message?.parts) ? message.parts : []).map(part =>
+      typeof part?.text === 'string' ? part.text
+        : typeof part?.url === 'string' && imageDestination(part.url) ? '![](' + part.url + ')' : '').filter(Boolean).join('\n\n');
+    if (!body.includes('{{image:')) return body;
+    return body.split('\n').map(line => {
+      const tokens = [...line.matchAll(IMAGE_TOKEN)];
+      if (!tokens.length) return line;
+      const text = line.replace(/([ \t]*)\{\{image:[^}\r\n]+\}\}([ \t]*)/g, (all, before, after) => before && after ? ' ' : '').trimEnd();
+      const images = tokens.map(token => {
+        const found = assets[token[1].trim()];
+        if (!found || !imageDestination(found.url)) return token[0];
+        return '![' + (found.alt || token[1]).replace(/[\[\]\r\n]/g, '') + '](' + found.url + ')';
+      });
+      return [text, ...images].filter(part => part.trim()).join('\n\n');
+    }).join('\n');
+  }
+
+  // 한 페이지(오래된 것부터)를 크랙 응답 꼴(최신 먼저 · 다음 커서)로 바꾼다. 그래야 수집 · 범위 · 복구를 그대로 쓴다.
+  // 다음 페이지는 '이 메시지보다 오래된 것' — 이 페이지에서 가장 오래된 메시지 ID가 커서다.
+  function plaitoonRows(list, assets, limit = PLAITOON_PAGE) {
+    return {
+      messages: list.slice().reverse().map(m => ({ _id: m?.id, role: m?.role, content: plaitoonBody(m, assets) })),
+      nextCursor: list.length >= limit ? list[0]?.id ?? null : null
+    };
+  }
+
+  // ── 티팟 ──
+  // REST API(api.teapotchat.com). 메시지 하나가 한 턴이다: 유저 입력 user_chat + 고른 답 selected_response.
+  //   GET /v1/chat/chats/<방>/messages?limit=N&before_index=K → { messages: [오래된 것부터], next_before_index }
+  // next_before_index 는 이 페이지에서 가장 작은 index, 더 없으면 null. 첫 인사말은 메시지가 아니라
+  // 방 정보(GET /v1/chat/chats/<방>)의 start_setting.start_message 에 있다.
+  // 본문 표시: {{img::주소}} = 그림, <br> = 줄바꿈, <StatusBar … /> 같은 대문자 태그 = 제작자 상태창.
+  const TEAPOT_PAGE = 100;
+  const TEAPOT_IMAGE = /\{\{img::([^}\s]+)\}\}/g;
+  const TEAPOT_COMPONENT = /<([A-Z][\w.]*)((?:\s+[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*\/>/g;
+  const TEAPOT_PIECE = new RegExp(TEAPOT_IMAGE.source + '|' + TEAPOT_COMPONENT.source, 'g');
+
+  // 상태창은 화면에서만 그려진다. 값은 버리지 않고 `이름: 값` 줄로 코드 블록에 담는다.
+  function teapotComponent(name, attrs) {
+    const lines = [...attrs.matchAll(/([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g)]
+      .map(m => m[1] + ': ' + (m[2] ?? m[3] ?? m[4]?.trim() ?? 'true').replace(/`{3,}/g, "'''"));
+    return ['```' + name, ...lines, '```'].join('\n');
+  }
+
+  // 그림 · 상태창은 그 줄에서 떼어 바로 다음 단락으로 옮기고 앞뒤를 빈 줄로 띄운다(플레이툰과 같은 까닭 —
+  // *지문* 안에 두거나 글과 한 단락에 두면 깨진다). 주소가 http(s)가 아니면 표시를 그대로 남긴다.
+  // `"대사"<br>` 바로 뒤 줄바꿈은 <br>과 같은 한 번의 줄바꿈이다.
+  function teapotBody(text) {
+    if (typeof text !== 'string') return '';
+    const body = text.replace(/<br\s*\/?>[ \t]*(?:\r?\n)?/gi, '\n');
+    if (!body.includes('{{img::') && !/<[A-Z]/.test(body)) return body;
+    const SPLIT = '\u0000';
+    let moved = false;
+    const marked = body.split('\n').map(line => {
+      const blocks = [];
+      const rest = line.replace(new RegExp('([ \\t]*)(?:' + TEAPOT_PIECE.source + ')([ \\t]*)', 'g'),
+        (all, before, url, name, attrs, after) => {
+          if (url && !imageDestination(url)) return all;
+          blocks.push(url ? '![](' + url + ')' : teapotComponent(name, attrs));
+          return before && after ? ' ' : '';
+        }).trimEnd();
+      if (!blocks.length) return line;
+      moved = true;
+      return (rest.trim() ? rest : '') + blocks.map(block => SPLIT + block + SPLIT).join('');
+    }).join('\n');
+    if (!moved) return body;
+    // 표시 자리 = 단락 경계. 원래 있던 빈 줄과 겹치면 하나로 합친다.
+    return marked.replace(/\n*\u0000+\n*/g, '\n\n').replace(/^\n\n/, '').replace(/\n\n$/, '');
+  }
+
+  // 한 페이지를 크랙 응답 꼴(최신 먼저 · 다음 커서)로 바꾼다. 턴 하나 = 유저 메시지 + AI 메시지 두 줄이고,
+  // 둘 다 groupId 가 그 턴 ID라 화면 말풍선(data-message-id)과 이어진다. 마지막 페이지엔 인사말을 붙인다.
+  function teapotRows(page, meta) {
+    const rows = [];
+    for (const m of Array.isArray(page?.messages) ? page.messages : []) {
+      if (!m?.id || m.is_deleted) continue;
+      const answer = (m.selected_response ?? m.selected_original_response)?.response;
+      if (typeof m.user_chat === 'string' && m.user_chat.trim()) {
+        rows.push({ _id: m.id + ':user', groupId: m.id, role: 'user', content: teapotBody(m.user_chat) });
+      }
+      if (typeof answer === 'string') rows.push({ _id: m.id, groupId: m.id, role: 'assistant', content: teapotBody(answer) });
+    }
+    const next = page?.next_before_index;
+    const last = next === null || next === undefined;
+    const greeting = meta?.start_setting?.start_message;
+    if (last && typeof greeting === 'string' && greeting.trim()) {
+      const key = 'start-' + meta.oc_id + '-' + (meta.start_setting_idx ?? 0);
+      rows.unshift({ _id: key, groupId: key, role: 'assistant', content: teapotBody(greeting) });
+    }
+    return { messages: rows.reverse(), nextCursor: last ? null : String(next) };
+  }
   // @@TEXT_END
 
-  const group = '[data-message-group-id]';
-  const roomId = () => location.pathname.match(/^\/stories\/[\w-]+\/episodes\/([\w-]+)\/?$/)?.[1];
+  // 크랙 · 플레이툰 · 티팟은 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
+  const PLAITOON = /(?:^|\.)plaitoon\.com$/.test(location.hostname);
+  const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
+  const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]' : '[data-message-group-id]';
+  // 말풍선 → 원문 ID. 플레이툰은 말풍선 id 가 message-<메시지 ID>, 티팟은 data-message-id 가 턴 ID(인사말은 start-…)다.
+  const groupKey = el => !el ? undefined : PLAITOON ? el.id.slice('message-'.length)
+    : TEAPOT ? el.dataset.messageId : el.dataset.messageGroupId;
+  const roomId = () => PLAITOON
+    ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?rooms\/([\w-]+)\/?$/i)?.[1]
+    : TEAPOT ? location.pathname.match(/^\/chat\/([\w-]+)\/?$/)?.[1]
+    : location.pathname.match(/^\/stories\/[\w-]+\/episodes\/([\w-]+)\/?$/)?.[1];
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const host = document.createElement('div');
   const ui = host.attachShadow({ mode: 'open' });
@@ -1195,6 +1434,10 @@ ${transcript}
   plus.textContent = '+';
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
+  if (PLAITOON || TEAPOT) {
+    plus.innerHTML = ICON_DOC.replace('width="18" height="18"', 'width="20" height="20"');
+    $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : 'panel.aria.teapot';
+  }
   document.body.append(host);
   let position = 'side';
   let panelAnchor = null;
@@ -1205,8 +1448,32 @@ ${transcript}
       (!el.checkVisibility || el.checkVisibility({opacityProperty:true, visibilityProperty:true}));
   }
 
+  // 플레이툰: 머리글 오른쪽 '대화 검색' 버튼 앞에 둔다. 영어 화면 등에서 이름이 달라도 돋보기 그림으로 찾는다.
+  // 티팟: 머리글 오른쪽 '채팅 설정'(톱니) 버튼 앞에 둔다.
+  const plaitoonSearch = 'button[aria-label="대화 검색"], button:has(> svg.lucide-search)';
+  const teapotSettings = 'header button[aria-label="채팅 설정"], header button[aria-label="Chat settings"]';
+  function placeHeader() {
+    if (dock.parentElement) dock.remove();
+    let search = null;
+    try {
+      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : plaitoonSearch))
+        .find(el => inLayout(el) && el.getBoundingClientRect().top < innerHeight / 3);
+    } catch {}
+    if (search) {
+      if (search.previousElementSibling !== plus) search.before(plus);
+      if (plus.className !== search.className) plus.className = search.className;
+    } else if (plus.parentElement !== document.body) document.body.append(plus);
+    const style = search ? 'display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;cursor:pointer'
+      : 'position:fixed;right:8px;bottom:16vh;z-index:2147483599;width:36px;height:36px;border-radius:999px;' +
+        'display:inline-flex;align-items:center;justify-content:center;border:1px solid #8886;background:#fff2;color:inherit;cursor:pointer';
+    if ((plus.getAttribute('style') || '') !== style) plus.setAttribute('style', style);
+    panelAnchor = plus;
+    positionPanel();
+  }
+
   function place() {
     if (!room) return;
+    if (PLAITOON || TEAPOT) { placeHeader(); return; }
     const visible = selector => Array.from(document.querySelectorAll(selector)).find(inLayout);
     // Insert before a native settings row so other addons can still insert after User Note.
     const settings = Array.from(document.querySelectorAll('div[role="button"]'));
@@ -1240,7 +1507,9 @@ ${transcript}
     const rect = panelAnchor.getBoundingClientRect();
     const panel = $('section').getBoundingClientRect();
     const x = panelAnchor === dock ? rect.left - panel.width - 6 : rect.left;
-    const y = panelAnchor === dock ? rect.top : rect.top - panel.height - 6;
+    let y = panelAnchor === dock ? rect.top : rect.top - panel.height - 6;
+    // 버튼이 화면 위쪽(플레이툰 · 티팟 머리글)에 있으면 위로 펼 자리가 없다 → 아래로 편다.
+    if (panelAnchor !== dock && y < 4 && rect.bottom + 6 + panel.height <= innerHeight) y = rect.bottom + 6;
     host.style.left = Math.max(4, Math.min(x, innerWidth - panel.width - 4)) + 'px';
     host.style.top = Math.max(4, Math.min(y, innerHeight - panel.height - 4)) + 'px';
     host.style.bottom = 'auto';
@@ -1284,7 +1553,97 @@ ${transcript}
     update();
   }
 
+  // 플레이툰: 화면이 쓰는 서버 액션을 같은 방식으로 부른다. 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
+  let plaitoonCache = null;   // { room, action, assets }
+  async function plaitoonRequest(url, init, timeoutKey = 'err.p.timeout') {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 30000);
+    try { return await fetch(url, { credentials: 'same-origin', ...init, signal: abort.signal }); }
+    catch (error) { throw Error(t(error?.name === 'AbortError' ? timeoutKey : 'err.network')); }
+    finally { clearTimeout(timer); }
+  }
+  async function plaitoonSetup(id, fresh) {
+    if (!fresh && plaitoonCache?.room === id) return plaitoonCache;
+    const response = await plaitoonRequest(location.pathname);
+    if (!response.ok) throw Error(t('err.p.status', { n: response.status }));
+    const page = await response.text();
+    const sources = new Set();
+    for (const m of page.matchAll(/<script\b[^>]*?\ssrc="([^"]+)"/g)) sources.add(m[1].replace(/&amp;/g, '&'));
+    document.querySelectorAll('script[src]').forEach(el => sources.add(el.getAttribute('src')));
+    performance.getEntriesByType?.('resource').forEach(entry => sources.add(entry.name));
+    const chunks = [...sources].map(src => { try { return new URL(src, location.href); } catch { return null; } })
+      .filter(url => url && url.origin === location.origin && /^\/_next\/static\/chunks\/.+\.js$/.test(url.pathname));
+    // 방 화면 청크에 있다. 못 찾으면 나머지 청크도 본다.
+    chunks.sort((a, b) => /\/rooms\//.test(decodeURIComponent(b.pathname)) - /\/rooms\//.test(decodeURIComponent(a.pathname)));
+    let action = null;
+    for (const url of chunks.slice(0, 80)) {
+      const code = await plaitoonRequest(url.href).then(r => r.ok ? r.text() : '', () => '');
+      if ((action = plaitoonAction(code))) break;
+    }
+    if (!action) throw Error(t('err.p.action'));
+    plaitoonCache = { room: id, action, assets: plaitoonAssets(page) };
+    return plaitoonCache;
+  }
+  async function plaitoonPage(id, cursor) {
+    for (let attempt = 0; ; attempt++) {
+      const setup = await plaitoonSetup(id, attempt > 0);
+      const response = await plaitoonRequest(location.pathname, {
+        method: 'POST',
+        headers: { Accept: 'text/x-component', 'Next-Action': setup.action, 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify([id, cursor || null, PLAITOON_PAGE])
+      });
+      const list = response.status === 200 ? parseFlight(await response.text()) : null;
+      // 사이트가 새로 배포되면 옛 액션 ID가 안 듣는다. 한 번만 다시 찾는다.
+      if (!Array.isArray(list) && attempt === 0) continue;
+      if (response.status !== 200) throw Error(t('err.p.status', { n: response.status }));
+      if (!Array.isArray(list)) throw Error(t('err.p.format'));
+      return plaitoonRows(list, setup.assets, PLAITOON_PAGE);
+    }
+  }
+
+  // 티팟: 화면과 같은 API를 부른다. 로그인 토큰은 화면(Firebase)이 브라우저 저장소에 둔 것을 그때그때 읽어
+  // 요청 머리에만 쓴다 — 어디에도 적거나 보내지 않는다. 화면이 열려 있는 동안 Firebase가 알아서 새로 받아 둔다.
+  async function teapotToken() {
+    let db;
+    try {
+      db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('firebaseLocalStorageDb');
+        open.onupgradeneeded = () => open.transaction.abort();   // 없으면 새로 만들지 않는다
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      const rows = await new Promise((resolve, reject) => {
+        const get = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll();
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+      const user = rows.map(row => row?.value).find(value => typeof value?.stsTokenManager?.accessToken === 'string');
+      if (user) return user.stsTokenManager;
+    } catch {} finally { db?.close(); }
+    throw Error(t('err.t.login'));
+  }
+  async function teapotGet(path) {
+    const session = await teapotToken();
+    if (session.expirationTime && session.expirationTime < Date.now()) throw Error(t('err.t.expired'));
+    const response = await plaitoonRequest('https://api.teapotchat.com/v1/chat/chats/' + path,
+      { credentials: 'omit', headers: { Authorization: 'Bearer ' + session.accessToken } }, 'err.t.timeout');
+    if (response.status === 401) throw Error(t('err.t.expired'));
+    if (response.status !== 200) throw Error(t('err.t.status', { n: response.status }));
+    try { return await response.json(); } catch { throw Error(t('err.t.format')); }
+  }
+  let teapotCache = null;   // { room, meta }
+  async function teapotPage(id, cursor) {
+    const room = encodeURIComponent(id);
+    if (teapotCache?.room !== id) teapotCache = { room: id, meta: await teapotGet(room + '?include_deleted=true') };
+    const query = '?limit=' + TEAPOT_PAGE + (cursor ? '&before_index=' + encodeURIComponent(cursor) : '');
+    const page = await teapotGet(room + '/messages' + query);
+    if (!Array.isArray(page?.messages)) throw Error(t('err.t.format'));
+    return teapotRows(page, teapotCache.meta);
+  }
+
   function requestPage(id, cursor) {
+    if (PLAITOON) return plaitoonPage(id, cursor);
+    if (TEAPOT) return teapotPage(id, cursor);
     const cookie = document.cookie.split(/;\s*/).find(c => c.startsWith('access_token='));
     if (!cookie) throw Error(t('err.login'));
     const url = new URL('https://crack-api.wrtn.ai/crack-gen/v3/chats/' + encodeURIComponent(id) + '/messages');
@@ -1346,6 +1705,13 @@ ${transcript}
 
   function findStart(rows, anchor, useGroupEnd = false) {
     if (anchor.id) return rows.findIndex(r => r.id === anchor.id);
+    if (anchor.turn) {
+      const at = rows.findIndex(r => r.groupId === anchor.groupId);
+      if (at < 0 || !useGroupEnd) return at;
+      let last = at;
+      while (rows[last + 1]?.groupId === anchor.groupId) last++;
+      return last;
+    }
     const byId = rows.filter(r => r.groupId === anchor.groupId || r.id === anchor.groupId);
     if (byId.length === 1) return rows.indexOf(byId[0]);
     const key = visibleText(anchor.body);
@@ -1369,6 +1735,19 @@ ${transcript}
   }
 
   function exportTitle() {
+    if (PLAITOON) {
+      // 화면 폭에 따라 머리글이 둘(모바일 · 넓은 화면)이고 하나는 숨어 있다. 글이 있는 첫 제목을 쓴다.
+      for (const heading of document.querySelectorAll('h1')) {
+        const title = heading.textContent.trim();
+        if (title) return title;
+      }
+      return t('title.plaitoon');
+    }
+    if (TEAPOT) {
+      // 방 이름이 따로 있으면 그것, 아니면 머리글의 캐릭터 이름.
+      const name = teapotCache?.room === room && typeof teapotCache.meta?.chat_name === 'string' ? teapotCache.meta.chat_name.trim() : '';
+      return name || document.querySelector('header h1')?.textContent.trim() || t('title.teapot');
+    }
     // Match the current room even when its header is still updating after navigation.
     const path = location.pathname.replace(/\/$/, '');
     for (const link of document.querySelectorAll('a[class*="chat-list-item"]')) {
@@ -1414,7 +1793,7 @@ ${transcript}
     $('#byTurn').disabled = busy || !$('#number').value.trim();
     document.querySelectorAll('label[data-ctlog]').forEach(el => {
       const selection = el.dataset.ctlog === 'end' ? end : start;
-      el.firstChild.checked = selection?.groupId === el.closest(group)?.dataset.messageGroupId;
+      el.firstChild.checked = selection?.groupId === groupKey(el.closest(group));
       el.firstChild.disabled = busy;
     });
   }
@@ -1422,14 +1801,15 @@ ${transcript}
   function decorate() {
     if (!room || $('section').hidden) return;
     document.querySelectorAll(group).forEach(el => {
-      if (el.querySelector('[data-ctlog-controls]')) return;
+      const key = groupKey(el);
+      if (!key || el.querySelector('[data-ctlog-controls]')) return;
       const controls = document.createElement('div');
       controls.dataset.ctlogControls = '';
       controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px';
       for (const [edge, title] of [['start', t('mark.start')], ['end', t('mark.end')]]) {
         const box = document.createElement('input'), tag = document.createElement('label');
         box.type = 'checkbox'; tag.dataset.ctlog = edge;
-        box.checked = (edge === 'end' ? end : start)?.groupId === el.dataset.messageGroupId;
+        box.checked = (edge === 'end' ? end : start)?.groupId === key;
         box.disabled = busy;
         box.style.cssText = 'margin:0;width:14px;height:14px;accent-color:#6c5ce7;cursor:pointer';
         tag.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;' +
@@ -1438,9 +1818,15 @@ ${transcript}
         tag.append(box, title);
         tag.onclick = event => event.stopPropagation();
         box.onchange = () => {
-          const body = box.checked ? el.querySelector('.wrtn-markdown')?.innerText || '' : '';
+          const body = !box.checked ? '' : PLAITOON
+            ? Array.from(el.querySelectorAll('.markdown-container'), part => part.innerText).join('\n')
+            : TEAPOT ? (el.querySelector('[data-capture-speaker="llm"]') || el).innerText
+            : el.querySelector('.wrtn-markdown')?.innerText || '';
+          // 플레이툰 말풍선은 원문 ID를 그대로 갖고 있어 본문 대조 없이 바로 찾는다.
+          // 티팟 말풍선 하나 = 턴 하나(유저 + AI). 시작은 그 턴의 첫 메시지, 끝은 마지막 메시지다.
           const selected = box.checked ? {
-            groupId: el.dataset.messageGroupId, body, preview: body.trim().slice(0, 60) || t('preview.fallback')
+            ...(PLAITOON ? { id: key } : TEAPOT ? { turn: true } : {}), groupId: key, body,
+            preview: body.trim().slice(0, 60) || t('preview.fallback')
           } : null;
           if (edge === 'end') end = selected;
           else {
@@ -1594,7 +1980,9 @@ ${transcript}
   host.hidden = true; syncRoom();
   let frame = 0;
   let needsPlace = false, needsDecorate = false;
-  const toolButton = 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
+  const toolButton = PLAITOON ? 'button[aria-label="대화 검색"], svg.lucide-search'
+    : TEAPOT ? 'button[aria-label="채팅 설정"], button[aria-label="Chat settings"]'
+    : 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
   new MutationObserver(records => {
     if (room !== roomId()) needsPlace = needsDecorate = true;
     for (const record of records) {
