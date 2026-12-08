@@ -1,0 +1,49 @@
+# aic_logexporter
+
+[한국어](README.md) · English · [日本語](README.ja.md) · [中文](README.zh.md)
+
+Save your AI chat logs with less hassle.
+
+**Crack · Turn log export** is a userscript that saves the current Crack chat, in full or a chosen range, as Markdown, HTML or TXT. You can open the Reader MD with the included [Obsidian reader setup](./obsidian/README.md) (guide in Korean).
+
+## Install
+
+1. Open [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js) and install it in Tampermonkey.
+2. Log in to Crack and open (or reload) a chat.
+3. Open **Turn log export** in the chat.
+
+If you installed from a local file, install once from the link above so that Tampermonkey can check for updates.
+
+## Use
+
+- **Save whole chat** saves the entire log.
+- Check **Start here** and **End here** on messages to save that range, both ends included. Without an end point it saves to the end of the chat.
+- Under **From HUD turn**, enter a turn number. If the turn isn't found automatically, give the HUD format, such as `T(0)` or `0턴` (put `0` or `{turn}` where the turn number goes).
+- **Repair cut-off output** joins a reply that was split into several messages, fixes cut-off image links, and closes unclosed code blocks, quotes and emphasis in Markdown.
+
+| Format | What you get |
+| --- | --- |
+| MD | `plain-v1` Reader Markdown with turn headings and speaker marks |
+| HTML | A standalone HTML file that switches between novel and chat layouts |
+| TXT | Text you can paste straight into the source box of [Mongmongup](https://sung-undarum.github.io/Mongmongup/) (a Korean excerpt-image maker) |
+
+TXT follows the line-by-line rules Mongmongup reads with. It leaves out header lines such as `[AI · #3]`, the HUD line, closed code blocks (status windows) and `>` quote marks. Dialogue lines become `Name｜"line"`, and `*narration*` asterisks are removed (Mongmongup reads everything outside asterisks as dialogue once it sees only three of them). In your own messages, lines that start with a quote get **My character** (blank = `User`) in front, so they read as your lines. A name that doesn't fit Mongmongup's name rules (14 characters, at most two words, no punctuation) falls back to `User`.
+
+With HTML, **My character** becomes the name on your messages; blank shows `User`. The other side's messages show only the turn mark, such as `#42` or `T-IF+4`, or start straight with the text when there is no turn information.
+
+## Language
+
+The panel follows your browser language (which usually follows your OS) and picks Korean, English, Japanese or Chinese; any other language shows English. You can also pick one at the top right of the panel, and the choice is remembered. Text inside saved files (the user label, the HTML layout switch, the range in the file name) follows the same language. The log itself and the MD front-matter keys never change with the language.
+
+## Logs and settings
+
+The script reads the current chat's messages using the Crack session you're logged in with in the browser, and saves the result as a normal browser download. The HTML file loads no outside viewer library. To leave out remote images, turn on **Export cleanup → Remove image Markdown and tags**. Log files can contain the conversation, the chat title and image addresses, so keep them apart from public sources.
+
+## Development checks
+
+Run these with Node.js 22 or later. The tests use sample text and mock responses.
+
+```sh
+node --check CrackTurnExport.user.js
+node tests/turn-export.test.cjs
+```

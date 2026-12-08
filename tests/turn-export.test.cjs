@@ -10,8 +10,11 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS };', scope);
 const api = scope.api;
+// 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
+scope.lang = 'ko';
+scope.t = (key, vars) => api.tr('ko', key, vars);
 const fence = '```';
 const hidden = '[//]: # (숨김 주석)';
 const date = '2037.08.25 09:21';
@@ -22,6 +25,40 @@ const render = (rows, repair = allRepairs, stats) => api.readerMarkdown(rows, '�
 const headings = markdown => markdown.split('\n').filter(line => line.startsWith('###### '));
 
 async function test() {
+  // 언어: 브라우저 언어 목록에서 지원하는 첫 언어, 없으면 영어. 직접 고른 값이 먼저.
+  assert.equal(api.pickLang('auto', ['ko-KR', 'en-US']), 'ko');
+  assert.equal(api.pickLang('auto', ['fr-FR', 'ja']), 'ja');
+  assert.equal(api.pickLang('auto', ['zh-TW']), 'zh');
+  assert.equal(api.pickLang('auto', ['fr-FR', 'de']), 'en');
+  assert.equal(api.pickLang('auto', []), 'en');
+  assert.equal(api.pickLang('ja', ['ko-KR']), 'ja');
+  // 네 언어가 같은 키, 같은 {빈칸}을 갖는다
+  const keys = Object.keys(api.I18N.ko).sort();
+  const slots = text => (text.match(/\{\w+\}/g) || []).filter(x => x !== '{turn}').sort().join();
+  for (const code of api.LANGS) {
+    assert.deepEqual(Object.keys(api.I18N[code]).sort(), keys, code + ' 키가 다르다');
+    for (const key of keys) {
+      if (/^(?:hud\.hint|err\.hudInput)$/.test(key)) continue;   // 턴 자리 표시({턴}/{turn})는 언어마다 다르다
+      assert.equal(slots(api.I18N[code][key]), slots(api.I18N.ko[key]), code + ' ' + key + ' 빈칸이 다르다');
+    }
+  }
+  assert.equal(api.tr('en', 'sum.saved', { n: 3 }), 'Saved 3 messages');
+  assert.equal(api.tr('ja', 'nope'), 'nope');
+  // 직접 지정 HUD 양식: {턴} 말고 {turn} · {ターン} · {回合} 도 턴 자리
+  for (const slot of ['{턴}', '{turn}', '{ターン}', '{回合}'])
+    assert.equal(api.hudMatcher('T(' + slot + ')')('[ T(42) | 장소 ]'), 42, slot);
+  // 파일 안 글자도 언어를 따른다: 유저 이름표 · HTML 읽기 방식
+  const enHtml = api.serialize([row('"Hi."', '유저')], 'html', 'Title', null, {}, undefined, '', 'en');
+  assert.match(enHtml, /<html lang="en">/);
+  assert.match(enHtml, /<h2 class="speaker">User<\/h2>/);
+  assert.match(enHtml, /<legend>Layout<\/legend>/);
+  assert.match(api.serialize([row('"Hi."', '유저')], 'html', 'T', null, {}, undefined, '', 'zh'), /<html lang="zh-CN">[\s\S]*小说式/);
+  assert.equal(api.serialize([row('"やあ。"', '유저')], 'txt', '', null, {}, undefined, '', 'ja'), 'ユーザー｜"やあ。"\n');
+  assert.equal(api.serialize([row('"やあ。"', '유저')], 'txt', '', null, {}, undefined, '아오이', 'ja'), '아오이｜"やあ。"\n');
+  const i18nStats = { fullwidth: 6, ascii: 4, boxdraw: 0, wavy: 0, iota: 0, hangul: 0, switches: 2, sourceMessages: 3, firstTurn: 0, lastTurn: 4, fences: 1, repaired: 0, images: 0 };
+  assert.equal(api.summary(2, 'md', i18nStats, 'ko'), '2개 메시지 저장 · T0–T4\n대사 10줄 (전각 6 · 반각 4) · 글리프 전환 2회\n복구 이어쓰기 1 · 코드블록 1');
+  assert.equal(api.summary(2, 'md', i18nStats, 'en'), 'Saved 2 messages · T0–T4\nDialogue: 10 lines (full-width 6 · half-width 4) · glyph switches: 2\nRepaired: continuations 1 · code blocks 1');
+  assert.equal(api.summary(2, 'html', i18nStats, 'ja'), '2件のメッセージを保存');
   for (const [body, number] of [
     ['[ T92 | ' + date + ' | 장소 ]', 92],
     ['> ' + date + ' | 장소 | 🔵 | #43 | 450w', 43],
