@@ -7,15 +7,17 @@
 // @version      1.11.0
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js
-// @description  크랙 · 플레이툰 · 티팟 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
-// @description:en Save a whole Crack, Plaitoon or Teapot chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
-// @description:ja クラック・Plaitoon・Teapot のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
-// @description:zh-CN 将 Crack、Plaitoon 或 Teapot 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
+// @description  크랙 · 플레이툰 · 티팟 · 케이브덕 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
+// @description:en Save a whole Crack, Plaitoon, Teapot or Caveduck chat, or a range from a checked message or HUD turn, as HTML, Markdown or TXT
+// @description:ja クラック・Plaitoon・Teapot・Caveduck のチャット全体、またはチェックしたメッセージやHUDのターンから指定した所までを HTML・Markdown・TXT で保存
+// @description:zh-CN 将 Crack、Plaitoon、Teapot 或 Caveduck 整个聊天，或从勾选的消息、HUD 回合到指定终点的部分，保存为 HTML、Markdown 或 TXT
 // @match        https://crack.wrtn.ai/*
 // @match        https://www.plaitoon.com/*
 // @match        https://plaitoon.com/*
 // @match        https://teapotchat.com/*
 // @match        https://www.teapotchat.com/*
+// @match        https://caveduck.io/*
+// @match        https://www.caveduck.io/*
 // @grant        GM_xmlhttpRequest
 // @connect      crack-api.wrtn.ai
 // @run-at       document-idle
@@ -85,6 +87,11 @@
       'err.t.status': '티팟 응답 {n} · 잠시 뒤 다시 시도해 줘.',
       'err.t.format': '티팟 대화 응답을 읽지 못했어.',
       'err.t.timeout': '티팟 응답 시간이 초과됐어. 다시 시도해 줘.',
+      'panel.aria.caveduck': '케이브덕 로그 저장', 'title.caveduck': '케이브덕',
+      'err.c.login': '케이브덕 로그인 후 새로고침해 줘.',
+      'err.c.status': '케이브덕 응답 {n} · 잠시 뒤 다시 시도해 줘.',
+      'err.c.format': '케이브덕 대화 응답을 읽지 못했어.',
+      'err.c.timeout': '케이브덕 응답 시간이 초과됐어. 다시 시도해 줘.',
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
@@ -143,6 +150,11 @@
       'err.t.status': 'Teapot responded {n} · try again in a moment.',
       'err.t.format': 'Couldn\'t read the Teapot chat response.',
       'err.t.timeout': 'Teapot took too long to respond. Try again.',
+      'panel.aria.caveduck': 'Caveduck log export', 'title.caveduck': 'Caveduck',
+      'err.c.login': 'Log in to Caveduck, then reload.',
+      'err.c.status': 'Caveduck responded {n} · try again in a moment.',
+      'err.c.format': 'Couldn\'t read the Caveduck chat response.',
+      'err.c.timeout': 'Caveduck took too long to respond. Try again.',
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
@@ -201,6 +213,11 @@
       'err.t.status': 'Teapot の応答 {n} · 少し待ってからもう一度試してください。',
       'err.t.format': 'Teapot の会話の応答を読めませんでした。',
       'err.t.timeout': 'Teapot の応答がタイムアウトしました。もう一度試してください。',
+      'panel.aria.caveduck': 'Caveduck のログ保存', 'title.caveduck': 'Caveduck',
+      'err.c.login': 'Caveduck にログインしてから再読み込みしてください。',
+      'err.c.status': 'Caveduck の応答 {n} · 少し待ってからもう一度試してください。',
+      'err.c.format': 'Caveduck の会話の応答を読めませんでした。',
+      'err.c.timeout': 'Caveduck の応答がタイムアウトしました。もう一度試してください。',
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
@@ -259,6 +276,11 @@
       'err.t.status': 'Teapot 返回 {n} · 请稍后重试。',
       'err.t.format': '无法读取 Teapot 的聊天响应。',
       'err.t.timeout': 'Teapot 响应超时。请重试。',
+      'panel.aria.caveduck': '保存 Caveduck 记录', 'title.caveduck': 'Caveduck',
+      'err.c.login': '请登录 Caveduck 后刷新页面。',
+      'err.c.status': 'Caveduck 返回 {n} · 请稍后重试。',
+      'err.c.format': '无法读取 Caveduck 的聊天响应。',
+      'err.c.timeout': 'Caveduck 响应超时。请重试。',
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
@@ -1187,12 +1209,12 @@ ${transcript}
   const TEAPOT_COMPONENT = /<([A-Z][\w.]*)((?:\s+[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*\/>/g;
   const TEAPOT_PIECE = new RegExp(TEAPOT_IMAGE.source + '|' + TEAPOT_COMPONENT.source, 'g');
 
-  // 상태창은 화면에서만 그려진다. 값은 버리지 않고 `이름: 값` 줄로 코드 블록에 담는다.
-  function teapotComponent(name, attrs) {
-    const lines = [...attrs.matchAll(/([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g)]
-      .map(m => m[1] + ': ' + (m[2] ?? m[3] ?? m[4]?.trim() ?? 'true').replace(/`{3,}/g, "'''"));
-    return ['```' + name, ...lines, '```'].join('\n');
-  }
+  // 상태창은 화면에서만 그려진다. 값은 버리지 않고 `이름: 값` 줄로 코드 블록에 담는다(티팟 · 케이브덕).
+  // 값 속 줄바꿈은 ' / '로 잇고, 코드 블록을 닫아 버리는 ```는 '''로 바꾼다.
+  const fieldBlock = (name, pairs) => ['```' + name,
+    ...pairs.map(([key, value]) => key + ': ' + String(value).replace(/\s*\r?\n\s*/g, ' / ').replace(/`{3,}/g, "'''")), '```'].join('\n');
+  const teapotComponent = (name, attrs) => fieldBlock(name,
+    [...attrs.matchAll(/([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g)].map(m => [m[1], m[2] ?? m[3] ?? m[4]?.trim() ?? 'true']));
 
   // 그림 · 상태창은 그 줄에서 떼어 바로 다음 단락으로 옮기고 앞뒤를 빈 줄로 띄운다(플레이툰과 같은 까닭 —
   // *지문* 안에 두거나 글과 한 단락에 두면 깨진다). 주소가 http(s)가 아니면 표시를 그대로 남긴다.
@@ -1241,18 +1263,68 @@ ${transcript}
     }
     return { messages: rows.reverse(), nextCursor: last ? null : String(next) };
   }
+
+  // ── 케이브덕 ──
+  // 같은 사이트 API(로그인 쿠키). 대화 하나(chat)가 한 턴이다: 유저 입력 query + 고른 답 answer, 둘 다 언어별 글.
+  //   GET /api/chat/sessions/<방>/chats?page_size=N[&chat_id=<커서>] → { chats: [최신 먼저], has_next }
+  // 커서는 이 페이지에서 가장 오래된 chat id, has_next 면 더 오래된 것이 있다. page_size 는 100까지 된다.
+  // 첫 대화(greeting)는 인사말이고 query 는 자리 채움('...')이라 유저 메시지로 넣지 않는다.
+  // 표정 그림(media)은 답 맨 앞 그림 단락, 제작자 상태창 값 · 플레이어 위젯 값은 답 뒤 코드 블록으로 둔다.
+  const CAVEDUCK_PAGE = 100;
+  function caveduckText(value, langs) {
+    if (typeof value === 'string') return value;
+    if (!value || typeof value !== 'object') return '';
+    for (const lang of langs) if (typeof value[lang] === 'string' && value[lang].trim()) return value[lang];
+    return Object.values(value).find(text => typeof text === 'string' && text.trim()) || '';
+  }
+  const caveduckFields = values => values && typeof values === 'object' && !Array.isArray(values)
+    ? Object.entries(values).filter(([, value]) => value !== null && value !== undefined && typeof value !== 'object' && String(value).trim())
+    : [];
+  function caveduckRows(page) {
+    const rows = [];
+    const chats = Array.isArray(page?.chats) ? page.chats : [];
+    for (const chat of chats) {
+      const data = chat?.content?.data;
+      if (chat?.id === null || chat?.id === undefined || !data || typeof data !== 'object') continue;
+      const key = String(chat.id);
+      const langs = [data.user_lang, data.lang_llm_out, data.lang_llm_in, 'ko'].filter(Boolean);
+      const parts = [];
+      const files = Array.isArray(data.media?.files) ? data.media.files : [];
+      const picture = files.find(file => file?.name === 'standard') ?? files[0];
+      if (picture && typeof picture.url === 'string' && imageDestination(picture.url)) {
+        parts.push('![' + String(data.imageName ?? '').replace(/[\[\]\r\n]/g, '') + '](' + picture.url + ')');
+      }
+      const answer = caveduckText(data.answer, langs);
+      if (answer.trim()) parts.push(answer);
+      for (const [name, values] of [['status', data.creator_widget_value], ['player', data.player_widget_template_value]]) {
+        const pairs = caveduckFields(values);
+        if (pairs.length) parts.push(fieldBlock(name, pairs));
+      }
+      if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n') });
+      const query = data.greeting ? '' : caveduckText(data.query, langs);
+      if (query.trim()) rows.push({ _id: key + ':user', groupId: key, role: 'user', content: query });
+    }
+    const oldest = chats.at(-1)?.id;
+    return { messages: rows, nextCursor: page?.has_next && oldest !== null && oldest !== undefined ? String(oldest) : null };
+  }
   // @@TEXT_END
 
-  // 크랙 · 플레이툰 · 티팟은 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
+  // 크랙 · 플레이툰 · 티팟 · 케이브덕은 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
   const PLAITOON = /(?:^|\.)plaitoon\.com$/.test(location.hostname);
   const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
-  const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]' : '[data-message-group-id]';
-  // 말풍선 → 원문 ID. 플레이툰은 말풍선 id 가 message-<메시지 ID>, 티팟은 data-message-id 가 턴 ID(인사말은 start-…)다.
+  const CAVEDUCK = /(?:^|\.)caveduck\.io$/.test(location.hostname);
+  const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK;   // 저장 버튼을 머리글에 두는 곳
+  const TURN_BUBBLE = TEAPOT || CAVEDUCK;               // 말풍선 하나 = 턴 하나(유저 + AI)
+  const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]'
+    : CAVEDUCK ? 'div[id^="chat-message-"]' : '[data-message-group-id]';
+  // 말풍선 → 원문 ID. 플레이툰은 말풍선 id 가 message-<메시지 ID>, 티팟은 data-message-id 가 턴 ID(인사말은 start-…),
+  // 케이브덕은 id 가 chat-message-<대화 ID>다.
   const groupKey = el => !el ? undefined : PLAITOON ? el.id.slice('message-'.length)
-    : TEAPOT ? el.dataset.messageId : el.dataset.messageGroupId;
+    : TEAPOT ? el.dataset.messageId : CAVEDUCK ? el.id.slice('chat-message-'.length) : el.dataset.messageGroupId;
   const roomId = () => PLAITOON
     ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?rooms\/([\w-]+)\/?$/i)?.[1]
     : TEAPOT ? location.pathname.match(/^\/chat\/([\w-]+)\/?$/)?.[1]
+    : CAVEDUCK ? location.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?talk\/([\w-]+)\/?$/i)?.[1]
     : location.pathname.match(/^\/stories\/[\w-]+\/episodes\/([\w-]+)\/?$/)?.[1];
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const host = document.createElement('div');
@@ -1434,9 +1506,9 @@ ${transcript}
   plus.textContent = '+';
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
-  if (PLAITOON || TEAPOT) {
+  if (HEADER_SITE) {
     plus.innerHTML = ICON_DOC.replace('width="18" height="18"', 'width="20" height="20"');
-    $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : 'panel.aria.teapot';
+    $('section').dataset.i18nAria = PLAITOON ? 'panel.aria.plaitoon' : TEAPOT ? 'panel.aria.teapot' : 'panel.aria.caveduck';
   }
   document.body.append(host);
   let position = 'side';
@@ -1449,14 +1521,15 @@ ${transcript}
   }
 
   // 플레이툰: 머리글 오른쪽 '대화 검색' 버튼 앞에 둔다. 영어 화면 등에서 이름이 달라도 돋보기 그림으로 찾는다.
-  // 티팟: 머리글 오른쪽 '채팅 설정'(톱니) 버튼 앞에 둔다.
+  // 티팟: 머리글 오른쪽 '채팅 설정'(톱니) 버튼 앞에 둔다. 케이브덕: 머리글 오른쪽 '설정'(톱니) 버튼 앞에 둔다.
   const plaitoonSearch = 'button[aria-label="대화 검색"], button:has(> svg.lucide-search)';
   const teapotSettings = 'header button[aria-label="채팅 설정"], header button[aria-label="Chat settings"]';
+  const caveduckSettings = 'header button:has(svg.lucide-settings)';
   function placeHeader() {
     if (dock.parentElement) dock.remove();
     let search = null;
     try {
-      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : plaitoonSearch))
+      search = Array.from(document.querySelectorAll(TEAPOT ? teapotSettings : CAVEDUCK ? caveduckSettings : plaitoonSearch))
         .find(el => inLayout(el) && el.getBoundingClientRect().top < innerHeight / 3);
     } catch {}
     if (search) {
@@ -1473,7 +1546,7 @@ ${transcript}
 
   function place() {
     if (!room) return;
-    if (PLAITOON || TEAPOT) { placeHeader(); return; }
+    if (HEADER_SITE) { placeHeader(); return; }
     const visible = selector => Array.from(document.querySelectorAll(selector)).find(inLayout);
     // Insert before a native settings row so other addons can still insert after User Note.
     const settings = Array.from(document.querySelectorAll('div[role="button"]'));
@@ -1508,7 +1581,7 @@ ${transcript}
     const panel = $('section').getBoundingClientRect();
     const x = panelAnchor === dock ? rect.left - panel.width - 6 : rect.left;
     let y = panelAnchor === dock ? rect.top : rect.top - panel.height - 6;
-    // 버튼이 화면 위쪽(플레이툰 · 티팟 머리글)에 있으면 위로 펼 자리가 없다 → 아래로 편다.
+    // 버튼이 화면 위쪽(플레이툰 · 티팟 · 케이브덕 머리글)에 있으면 위로 펼 자리가 없다 → 아래로 편다.
     if (panelAnchor !== dock && y < 4 && rect.bottom + 6 + panel.height <= innerHeight) y = rect.bottom + 6;
     host.style.left = Math.max(4, Math.min(x, innerWidth - panel.width - 4)) + 'px';
     host.style.top = Math.max(4, Math.min(y, innerHeight - panel.height - 4)) + 'px';
@@ -1641,9 +1714,23 @@ ${transcript}
     return teapotRows(page, teapotCache.meta);
   }
 
+  // 케이브덕: 같은 사이트 API라 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
+  async function caveduckPage(id, cursor) {
+    const query = '?page_size=' + CAVEDUCK_PAGE + (cursor ? '&chat_id=' + encodeURIComponent(cursor) : '');
+    const response = await plaitoonRequest('/api/chat/sessions/' + encodeURIComponent(id) + '/chats' + query,
+      { headers: { Accept: 'application/json' } }, 'err.c.timeout');
+    if (response.status === 401 || response.status === 403) throw Error(t('err.c.login'));
+    if (response.status !== 200) throw Error(t('err.c.status', { n: response.status }));
+    let page;
+    try { page = await response.json(); } catch { throw Error(t('err.c.format')); }
+    if (!Array.isArray(page?.chats)) throw Error(t('err.c.format'));
+    return caveduckRows(page);
+  }
+
   function requestPage(id, cursor) {
     if (PLAITOON) return plaitoonPage(id, cursor);
     if (TEAPOT) return teapotPage(id, cursor);
+    if (CAVEDUCK) return caveduckPage(id, cursor);
     const cookie = document.cookie.split(/;\s*/).find(c => c.startsWith('access_token='));
     if (!cookie) throw Error(t('err.login'));
     const url = new URL('https://crack-api.wrtn.ai/crack-gen/v3/chats/' + encodeURIComponent(id) + '/messages');
@@ -1748,6 +1835,14 @@ ${transcript}
       const name = teapotCache?.room === room && typeof teapotCache.meta?.chat_name === 'string' ? teapotCache.meta.chat_name.trim() : '';
       return name || document.querySelector('header h1')?.textContent.trim() || t('title.teapot');
     }
+    if (CAVEDUCK) {
+      // 머리글 왼쪽, 그림 없이 글만 있는 버튼이 캐릭터 이름이다.
+      for (const button of document.querySelectorAll('header button')) {
+        const title = button.querySelector('svg') ? '' : button.textContent.trim();
+        if (title) return title;
+      }
+      return t('title.caveduck');
+    }
     // Match the current room even when its header is still updating after navigation.
     const path = location.pathname.replace(/\/$/, '');
     for (const link of document.querySelectorAll('a[class*="chat-list-item"]')) {
@@ -1821,11 +1916,12 @@ ${transcript}
           const body = !box.checked ? '' : PLAITOON
             ? Array.from(el.querySelectorAll('.markdown-container'), part => part.innerText).join('\n')
             : TEAPOT ? (el.querySelector('[data-capture-speaker="llm"]') || el).innerText
+            : CAVEDUCK ? el.innerText
             : el.querySelector('.wrtn-markdown')?.innerText || '';
           // 플레이툰 말풍선은 원문 ID를 그대로 갖고 있어 본문 대조 없이 바로 찾는다.
-          // 티팟 말풍선 하나 = 턴 하나(유저 + AI). 시작은 그 턴의 첫 메시지, 끝은 마지막 메시지다.
+          // 티팟 · 케이브덕 말풍선 하나 = 턴 하나(유저 + AI). 시작은 그 턴의 첫 메시지, 끝은 마지막 메시지다.
           const selected = box.checked ? {
-            ...(PLAITOON ? { id: key } : TEAPOT ? { turn: true } : {}), groupId: key, body,
+            ...(PLAITOON ? { id: key } : TURN_BUBBLE ? { turn: true } : {}), groupId: key, body,
             preview: body.trim().slice(0, 60) || t('preview.fallback')
           } : null;
           if (edge === 'end') end = selected;
@@ -1982,6 +2078,7 @@ ${transcript}
   let needsPlace = false, needsDecorate = false;
   const toolButton = PLAITOON ? 'button[aria-label="대화 검색"], svg.lucide-search'
     : TEAPOT ? 'button[aria-label="채팅 설정"], button[aria-label="Chat settings"]'
+    : CAVEDUCK ? 'svg.lucide-settings'
     : 'button[aria-label="상황 추가"], #cbe-launch, div[role="button"]';
   new MutationObserver(records => {
     if (room !== roomId()) needsPlace = needsDecorate = true;

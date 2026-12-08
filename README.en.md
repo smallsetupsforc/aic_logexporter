@@ -4,12 +4,12 @@
 
 Save your AI chat logs with less hassle.
 
-**Crack · Turn log export** is a userscript that saves the current chat on Crack, [Plaitoon](https://www.plaitoon.com) or [Teapot](https://teapotchat.com), in full or a chosen range, as Markdown, HTML or TXT. You can open the Reader MD with the included [Obsidian reader setup](./obsidian/README.md) (guide in Korean).
+**Crack · Turn log export** is a userscript that saves the current chat on Crack, [Plaitoon](https://www.plaitoon.com), [Teapot](https://teapotchat.com) or [Caveduck](https://caveduck.io), in full or a chosen range, as Markdown, HTML or TXT. You can open the Reader MD with the included [Obsidian reader setup](./obsidian/README.md) (guide in Korean).
 
 ## Install
 
 1. Open [CrackTurnExport.user.js](https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/CrackTurnExport.user.js) and install it in Tampermonkey.
-2. Log in to Crack, Plaitoon or Teapot and open (or reload) a chat.
+2. Log in to Crack, Plaitoon, Teapot or Caveduck and open (or reload) a chat.
 3. Open **Turn log export** in the chat.
 
 If you installed from a local file, install once from the link above so that Tampermonkey can check for updates.
@@ -35,16 +35,17 @@ With HTML, **My character** becomes the name on your messages; blank shows `User
 
 The panel follows your browser language (which usually follows your OS) and picks Korean, English, Japanese or Chinese; any other language shows English. You can also pick one at the top right of the panel, and the choice is remembered. Text inside saved files (the user label, the HTML layout switch, the range in the file name) follows the same language. The log itself and the MD front-matter keys never change with the language.
 
-## Plaitoon and Teapot
+## Plaitoon, Teapot and Caveduck
 
-- The save button sits at the right of the header (before chat search on Plaitoon, before chat settings on Teapot). If that spot isn't found, it floats at the bottom right.
+- The save button sits at the right of the header (before chat search on Plaitoon, before chat settings on Teapot, before settings on Caveduck). If that spot isn't found, it floats at the bottom right.
 - On Plaitoon, `{{image:…}}` character pictures become their real image addresses.
 - On Teapot one bubble is one turn (your input + the reply), so **From here** and **Up to here** pick whole turns. The greeting is saved too, and edited or rerolled replies are saved as shown. `{{img::…}}` becomes an image paragraph, `<br>` a line break, and creator status tags (such as `<StatusBar … />`) a `name: value` code block, which TXT leaves out like other status windows.
+- On Caveduck one bubble is also one turn, and the greeting is saved too. The expression picture becomes an image paragraph at the top of the reply, and the creator status values and player widget values become `status` and `player` code blocks after it, which TXT leaves out.
 - Scene header lines `**└ place | cast**` are not read as speakers; they stay one bold line, and TXT wraps them as `[└ place | cast]`. A `유저 | "line"` (user) line written by the AI gets **My character** in TXT.
 
 ## Logs and settings
 
-The script reads the current chat's messages using the session you're logged in with in the browser (on Teapot it reads the login token the site keeps in the browser only to make the request, and never writes it to a file), and saves the result as a normal browser download. The HTML file loads no outside viewer library. To leave out remote images, turn on **Export cleanup → Remove image Markdown and tags**. Log files can contain the conversation, the chat title and image addresses, so keep them apart from public sources.
+The script reads the current chat's messages using the session you're logged in with in the browser (on Teapot it reads the login token the site keeps in the browser only to make the request, and never writes it to a file; on Plaitoon and Caveduck the browser sends the login cookie), and saves the result as a normal browser download. The HTML file loads no outside viewer library. To leave out remote images, turn on **Export cleanup → Remove image Markdown and tags**. Log files can contain the conversation, the chat title and image addresses, so keep them apart from public sources.
 
 ## Development checks
 

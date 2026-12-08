@@ -10,7 +10,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -357,7 +357,8 @@ async function test() {
 
   await plaitoon();
   await teapot();
-  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 검증 통과');
+  await caveduck();
+  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 · 케이브덕 검증 통과');
 }
 
 // 플레이툰. 실제 대화는 올리지 않는다 — 아래는 꾸며 낸 대화로 응답 꼴만 실물과 같게 맞췄다.
@@ -525,6 +526,57 @@ async function teapot() {
   assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
   assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);
   assert.ok(!/turnNumber|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
+}
+
+// 케이브덕. 꾸며 낸 대화 — 응답 꼴(chat 하나 = query + answer 언어별 글, 최신 먼저, has_next 커서)만 실물과 같다.
+async function caveduck() {
+  const picture = { name: 'standard', url: 'https://cdn.example/expr/sera-smile.webp', mimetype: 'image/webp', width: 468, height: 684 };
+  const chat = (id, count, user, answer, extra = {}) => ({ id, created_at: '2041-11-02T12:00:00.000Z', num_content: 1, selected_chat_content_id: id + 1000,
+    content: { sibling_index: 0, feedback: {}, data: { chat_count: count, user_lang: 'ko', lang_llm_in: 'ko', lang_llm_out: 'ko',
+      query: { en: '', ko: user }, answer: { en: '', ko: answer }, media: { hash: '', files: [] },
+      creator_widget_value: { 날씨: '🌫️안개', 위치: '북쪽 등대', 상황요약: '세라가 등을 켰다.\n바람이 분다.', 빈칸: '' },
+      player_widget_template_value: { 퀘스트상태: '진행 중', 관전대화: '```끝```' }, ...extra } } });
+  const greeting = { id: 9000, created_at: '2041-11-02T11:00:00.000Z', num_content: 1, content: { sibling_index: 0, data: {
+    chat_count: 0, greeting: true, query: { ko: '...' }, answer: { ko: '*안개 낀 밤, 세라가 문을 열었다.*\n\n"어서 와요."' }, media: { hash: '', files: [] } } } };
+  const newer = { chats: [
+    chat(9003, 3, '"불 켜 줘."', '*세라가 고개를 끄덕였다.*\n\n"알았어요."', { imageName: '미소', media: { hash: 'h', files: [{ ...picture, name: '160x160' }, picture] } }),
+    chat(9002, 2, '', '*바람이 불었다.*', { answer: { en: 'Wind.', ko: '' }, user_lang: 'ko', lang_llm_out: 'ko' }),
+  ], has_next: true, has_prev: false };
+  const older = { chats: [chat(9001, 1, '*문을 두드린다*\n"계세요?"', '"누구세요?"'), greeting], has_next: false, has_prev: true };
+
+  // 한 페이지 → 크랙 응답 꼴(최신 먼저). 턴 = AI + 유저(유저가 더 오래됨), 둘 다 groupId 가 대화 ID
+  const page = api.caveduckRows(newer);
+  assert.deepEqual(Array.from(page.messages, m => m._id), ['9003', '9003:user', '9002']);
+  assert.deepEqual(Array.from(page.messages, m => m.groupId), ['9003', '9003', '9002']);
+  assert.equal(page.nextCursor, '9002', '다음 커서 = 이 페이지에서 가장 오래된 대화');
+  const ai = page.messages[0].content;
+  assert.ok(ai.startsWith('![미소](https://cdn.example/expr/sera-smile.webp)\n\n*세라가 고개를 끄덕였다.*'), '표정 그림(standard)이 맨 앞 단락');
+  assert.ok(ai.endsWith(fence + 'status\n날씨: 🌫️안개\n위치: 북쪽 등대\n상황요약: 세라가 등을 켰다. / 바람이 분다.\n' + fence +
+    '\n\n' + fence + 'player\n퀘스트상태: 진행 중\n관전대화: \'\'\'끝\'\'\'\n' + fence), ai);
+  assert.ok(page.messages[2].content.startsWith('Wind.'), '고른 언어 글이 비면 다른 언어 글');
+  const last = api.caveduckRows(older);
+  assert.equal(last.nextCursor, null);
+  assert.deepEqual(Array.from(last.messages, m => m._id), ['9001', '9001:user', '9000'], '인사말의 자리 채움 query 는 뺀다');
+  assert.equal(api.caveduckRows({ chats: [{ id: 1 }, null] }).messages.length, 0);
+
+  // 수집 → 오래된 순서, 턴 앵커
+  const asked = [];
+  scope.requestPage = async (_, cursor) => { asked.push(cursor ?? null); return cursor ? last : page; };
+  const rows = await api.history('room', () => {}, null);
+  assert.deepEqual(asked, [null, '9002']);
+  assert.deepEqual(Array.from(rows, r => r.id), ['9000', '9001:user', '9001', '9002', '9003:user', '9003']);
+  assert.equal(api.findStart(rows, { turn: true, groupId: '9003' }), 4);
+  assert.equal(api.findEndBoundary(rows, 1, { turn: true, groupId: '9001' }), 3);
+
+  // 저장 형식
+  const pair = rows.slice(4);
+  assert.match(api.readerMarkdown(pair, '등대', null, {}, allRepairs), /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
+  const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(html, /<img src="https:\/\/cdn\.example\/expr\/sera-smile\.webp" alt="미소"/);
+  assert.match(html, /<figcaption>status<\/figcaption>/);
+  const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
+  assert.match(txt, /^도하｜"불 켜 줘\."$/m);
+  assert.ok(!/날씨|퀘스트|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
 }
 
 test().catch(error => { console.error(error); process.exitCode = 1; });
