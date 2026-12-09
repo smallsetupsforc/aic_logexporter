@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.11.1
+// @version      1.12.0
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.11.0';
+  const EXPORTER = 'crack-turn-export 1.12.0';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -54,7 +54,7 @@
       'search.count': '{n}개 일치 · 최근 100개까지 표시',
       'clean.summary': '내보내기 정리', 'clean.images': '이미지 마크다운·태그 제거', 'clean.ooc': 'OOC 제거',
       'clean.urls': '단독 URL 줄 제거', 'clean.comments': 'HTML·마크다운 주석 제거',
-      'clean.context': '숨김 컨텍스트 블록 제거 (RP 매니저 등)', 'clean.blanks': '연속 빈 줄 정리',
+      'clean.context': '숨김 컨텍스트 블록 제거 (RP 매니저 등)', 'clean.blanks': '연속 빈 줄 정리', 'clean.widgets': '대화 위젯 빼기 (티팟 · 케이브덕 · 로판AI)',
       'repair.summary': '출력이 끊긴 구간 복구', 'repair.join': '끊긴 이어쓰기 함께 저장', 'repair.images': '잘린 이미지 링크 복구',
       'repair.fences': '열린 코드블록 닫기 (MD)', 'repair.inline': '열린 대사 따옴표·강조 닫기 (MD)',
       'anchor.set': '시작 · {preview}', 'anchor.none': '시작할 말풍선에 체크해 줘.',
@@ -102,6 +102,7 @@
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
+      'widget.item': '항목', 'widget.value': '내용', 'widget.turn': '턴', 'widget.when': '일시', 'widget.weather': '날씨', 'widget.place': '장소', 'widget.offline': '위젯 그림은 인터넷이 연결돼 있을 때 보입니다.',
       'sum.saved': '{n}개 메시지 저장', 'sum.lines': '대사 {n}줄 ({parts})', 'sum.switch': '글리프 전환 {n}회',
       'sum.repair': '복구 {parts}', 'sum.join': '이어쓰기 {n}', 'sum.fences': '코드블록 {n}',
       'sum.inline': '대사·강조 {n}', 'sum.images': '이미지 링크 {n}',
@@ -122,7 +123,7 @@
       'search.count': '{n} matches · showing the latest 100',
       'clean.summary': 'Export cleanup', 'clean.images': 'Remove image Markdown and tags', 'clean.ooc': 'Remove OOC',
       'clean.urls': 'Remove lines that are only a URL', 'clean.comments': 'Remove HTML and Markdown comments',
-      'clean.context': 'Remove hidden context blocks (RP managers etc.)', 'clean.blanks': 'Collapse repeated blank lines',
+      'clean.context': 'Remove hidden context blocks (RP managers etc.)', 'clean.blanks': 'Collapse repeated blank lines', 'clean.widgets': 'Leave out chat widgets (Teapot · Caveduck · Rofan AI)',
       'repair.summary': 'Repair cut-off output', 'repair.join': 'Join a reply split into several messages', 'repair.images': 'Fix cut-off image links',
       'repair.fences': 'Close unclosed code blocks (MD)', 'repair.inline': 'Close unclosed quotes and emphasis (MD)',
       'anchor.set': 'Start · {preview}', 'anchor.none': 'Check the message to start from.',
@@ -170,6 +171,7 @@
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
+      'widget.item': 'Item', 'widget.value': 'Value', 'widget.turn': 'Turn', 'widget.when': 'Date & time', 'widget.weather': 'Weather', 'widget.place': 'Place', 'widget.offline': 'Widgets are drawn when you are online.',
       'sum.saved': 'Saved {n} messages', 'sum.lines': 'Dialogue: {n} lines ({parts})', 'sum.switch': 'glyph switches: {n}',
       'sum.repair': 'Repaired: {parts}', 'sum.join': 'continuations {n}', 'sum.fences': 'code blocks {n}',
       'sum.inline': 'quotes/emphasis {n}', 'sum.images': 'image links {n}',
@@ -190,7 +192,7 @@
       'search.count': '{n}件一致 · 最新100件まで表示',
       'clean.summary': '書き出し時の整理', 'clean.images': '画像のMarkdown・タグを削除', 'clean.ooc': 'OOCを削除',
       'clean.urls': 'URLだけの行を削除', 'clean.comments': 'HTML・Markdownのコメントを削除',
-      'clean.context': '隠しコンテキストブロックを削除（RPマネージャーなど）', 'clean.blanks': '連続する空行をまとめる',
+      'clean.context': '隠しコンテキストブロックを削除（RPマネージャーなど）', 'clean.blanks': '連続する空行をまとめる', 'clean.widgets': 'チャットのウィジェットを入れない（ティーポット・ケイブダック・ロファンAI）',
       'repair.summary': '途切れた出力の修復', 'repair.join': '分かれた続きの出力をつなげて保存', 'repair.images': '切れた画像リンクを修復',
       'repair.fences': '閉じていないコードブロックを閉じる（MD）', 'repair.inline': '閉じていない台詞の引用符・強調を閉じる（MD）',
       'anchor.set': '開始 · {preview}', 'anchor.none': '開始するメッセージにチェックしてください。',
@@ -238,6 +240,7 @@
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
+      'widget.item': '項目', 'widget.value': '内容', 'widget.turn': 'ターン', 'widget.when': '日時', 'widget.weather': '天気', 'widget.place': '場所', 'widget.offline': 'ウィジェットはオンラインのときに表示されます。',
       'sum.saved': '{n}件のメッセージを保存', 'sum.lines': '台詞 {n}行（{parts}）', 'sum.switch': 'グリフ切替 {n}回',
       'sum.repair': '修復 {parts}', 'sum.join': '続き {n}', 'sum.fences': 'コードブロック {n}',
       'sum.inline': '台詞・強調 {n}', 'sum.images': '画像リンク {n}',
@@ -258,7 +261,7 @@
       'search.count': '{n} 条匹配 · 最多显示最近 100 条',
       'clean.summary': '导出整理', 'clean.images': '删除图片 Markdown 和标签', 'clean.ooc': '删除 OOC',
       'clean.urls': '删除只有网址的行', 'clean.comments': '删除 HTML 和 Markdown 注释',
-      'clean.context': '删除隐藏的上下文块（RP 管理器等）', 'clean.blanks': '合并连续空行',
+      'clean.context': '删除隐藏的上下文块（RP 管理器等）', 'clean.blanks': '合并连续空行', 'clean.widgets': '不导出聊天小组件（Teapot · Caveduck · Rofan AI）',
       'repair.summary': '修复中断的输出', 'repair.join': '合并被拆成多条的续写', 'repair.images': '修复被截断的图片链接',
       'repair.fences': '闭合未闭合的代码块（MD）', 'repair.inline': '闭合未闭合的引号和强调（MD）',
       'anchor.set': '起点 · {preview}', 'anchor.none': '请勾选要开始的消息。',
@@ -306,6 +309,7 @@
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
+      'widget.item': '项目', 'widget.value': '内容', 'widget.turn': '回合', 'widget.when': '日期时间', 'widget.weather': '天气', 'widget.place': '地点', 'widget.offline': '联网时才会显示小组件。',
       'sum.saved': '已保存 {n} 条消息', 'sum.lines': '对白 {n} 行（{parts}）', 'sum.switch': '符号切换 {n} 次',
       'sum.repair': '修复 {parts}', 'sum.join': '续写 {n}', 'sum.fences': '代码块 {n}',
       'sum.inline': '对白/强调 {n}', 'sum.images': '图片链接 {n}',
@@ -688,7 +692,8 @@
     return out.map(line => line === GAP ? '' : line).join('\n');
   }
 
-  function readerLines(body, user, tally, repair, matchHUD) {
+  // keepStars: 티팟 · 케이브덕 · 로판AI 는 *별표* 가 지문 표시다. 풀지 않고 남겨야 스니펫이 지문(em) · 대사(문단)를 가른다.
+  function readerLines(body, user, tally, repair, matchHUD, keepStars = false) {
     const lines = isolateImages(body.replace(/\r\n?/g, '\n')).split('\n');
     const header = user ? null : readHeader(lines, matchHUD);
     let afterHeader = header?.end ?? -1;
@@ -728,14 +733,14 @@
       }
       // 통짜 지문 한 줄만 지문으로 본다. 줄 안의 강조는 그대로 둔다.
       const narration = /^\*(?![\s*])(.+?)(?<![\s*])\*$/.exec(line);
-      if (narration && !/(?<![\\*])\*(?!\*)/.test(narration[1])) return user ? '==' + narration[1] + '==' : narration[1];
+      if (narration && !/(?<![\\*])\*(?!\*)/.test(narration[1])) return keepStars ? line : user ? '==' + narration[1] + '==' : narration[1];
       // 닫는 별표가 빠진 통짜 지문(`*그는 창가에 …`). 두면 별표가 글자로 찍힌다.
       const open = repair.inline && /^(\*\*|==|\*)(?![\s*])([^*=\r\n]+?)\s*$/u.exec(line);
       if (open && (open[1] !== '==' || user)) {
         if (tally) tally.repaired++;
         if (open[1] === '*') {
           if (tally) tally.narration++;
-          return user ? '==' + open[2] + '==' : open[2];
+          return keepStars ? '*' + open[2] + '*' : user ? '==' + open[2] + '==' : open[2];
         }
         return open[1] + open[2] + open[1];
       }
@@ -748,7 +753,10 @@
     return { lines: rendered, heading: header };
   }
 
-  function readerMarkdown(rows, title, matchHUD, stats, repair = REPAIR_DEFAULTS) {
+  // opts: { site, widgets, lang } — site 가 SITE_COLORS 에 있으면 지문 별표를 남기고 cs-site-<사이트> 클래스를 단다.
+  // widgets 가 false 가 아니면 AI 메시지 끝에 위젯 네 칸 표를 넣는다.
+  function readerMarkdown(rows, title, matchHUD, stats, repair = REPAIR_DEFAULTS, opts = {}) {
+    const keepStars = !!siteColors(opts.site);
     const total = newTally();
     const seq = [];                       // AI 메시지별 우세 글리프 — 판본이 바뀐 지점을 찾는다
     let firstTurn = null, lastTurn = null;
@@ -758,7 +766,7 @@
       const user = row.role === '유저';
       sourceMessages += row.sourceCount || 1;
       const tally = newTally();
-      const { lines, heading } = readerLines(row.body, user, tally, repair, matchHUD);
+      const { lines, heading } = readerLines(row.body, user, tally, repair, matchHUD, keepStars);
       for (const k in total) total[k] += tally[k];
       if (user) {
         if (index) blocks.push('---');
@@ -782,11 +790,13 @@
       }
       const rendered = lines.join('\n').replace(/^(?:[ \t]*\n)+/, '');
       if (rendered) blocks.push(rendered);
+      const table = opts.widgets === false ? '' : widgetTable(row.widgets, opts.lang);
+      if (table) blocks.push(table);
     }
 
     const switches = seq.slice(1).filter((s, i) => s.kind !== seq[i].kind);
     const switchTurns = switches.map(s => s.turn).filter(Number.isInteger);
-    const front = ['---', 'cssclasses:', '  - cracksafe-reader', 'reader_format: plain-v1',
+    const front = ['---', 'cssclasses:', '  - cracksafe-reader', ...(keepStars ? ['  - cs-site-' + opts.site] : []), 'reader_format: plain-v1',
       'exporter: ' + EXPORTER, 'source_messages: ' + sourceMessages];
     if (sourceMessages > rows.length) front.push('source_joined_fragments: ' + (sourceMessages - rows.length));
     if (firstTurn !== null) front.push('source_start_hud_turn: ' + firstTurn, 'source_end_hud_turn: ' + lastTurn);
@@ -942,16 +952,56 @@
     return chunks.join('\n');
   }
 
-  function readerHtml(rows, title, matchHUD, characterName = '', lang = 'ko') {
+  // 사이트 글씨 색. 어두운 화면에서는 사이트 색 그대로, 밝은 화면에서는 지문만 흐리게 한다(사이트 색은 어두운 바탕용이다).
+  function siteColorCss(site) {
+    const c = siteColors(site);
+    if (!c) return '';
+    const slant = c.italic ? 'italic' : 'normal';
+    return `
+    .msg-content em{font-style:${slant}}
+    @media(prefers-color-scheme:light){.msg-content em{color:var(--muted)}}
+    @media(prefers-color-scheme:dark){.assistant .msg-content{color:${c.dialogue}}.assistant .msg-content em{color:${c.narration}}
+      .user .msg-content{color:${c.user}}.user .msg-content em{color:${c.userNarration}}}`;
+  }
+  const WIDGET_CSS = `
+    .widgets{display:grid;gap:.6rem;margin-block:.9rem .2rem}
+    .widget{max-inline-size:100%;overflow-x:auto;font-family:system-ui,sans-serif;line-height:1.4}
+    .widget summary::-webkit-details-marker{display:none}
+    .widget-jsx{display:block;inline-size:100%;block-size:7.5rem;border:0;background:transparent;color-scheme:dark}
+    .widget-props{border-collapse:collapse;font:.85rem/1.45 system-ui,sans-serif}
+    .widget-props caption{text-align:start;font-weight:700;color:var(--muted)}
+    .widget-props th,.widget-props td{padding:.2rem .5rem;border:1px solid var(--border);text-align:start;vertical-align:top}
+    .widget-note{margin-block-start:2rem;color:var(--muted);font-size:.8rem;text-align:center}
+    @keyframes flash{50%{opacity:.25}}@keyframes pulse{50%{opacity:.4}}`;
+
+  // opts: { site, widgets, jsx } — jsx = { components: [{name, code}], frame(fallbackHtml), script, scripts }
+  // 티팟 JSX 위젯은 sandbox iframe 안에서 React(unpkg)로 그린다. 그래서 그때만 CSP 를 스크립트에 연다.
+  // 위젯 iframe 은 같은 출처가 아니라 이 문서를 만질 수 없다. 인터넷이 없으면 iframe 안의 값 표가 보인다.
+  function readerHtml(rows, title, matchHUD, characterName = '', lang = 'ko', opts = {}) {
     const safeTitle = escape(title);
     const userName = characterName.trim().slice(0, 80) || tr(lang, 'role.user');
+    const showWidgets = opts.widgets !== false;
+    const jsx = showWidgets && opts.jsx?.frame && opts.jsx.components?.length ? opts.jsx : null;
+    let usesWidgets = false, usesJsx = false;
     const transcript = rows.map(row => {
       const user = row.role === '유저';
       const name = user ? userName : (row.hudLabel || (Number.isSafeInteger(row.turn) ? '#' + row.turn : ''));
       const heading = name ? '<h2 class="speaker">' + escape(name) + '</h2>' : '';
+      const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx) : '';
+      if (widgets) usesWidgets = true;
+      if (widgets.includes('class="widget-jsx"')) usesJsx = true;
       return '<article class="msg-wrapper ' + (user ? 'user' : 'assistant') + '"><div class="msg-bubble">' + heading +
-        '<div class="msg-content">' + transcriptBlocks(row.body, matchHUD, 0, !user) + '</div></div></article>';
+        '<div class="msg-content">' + transcriptBlocks(row.body, matchHUD, 0, !user) + '</div>' + widgets + '</div></article>';
     }).join('\n');
+    const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
+    const scripts = usesJsx ? `
+  <p class="widget-note">${escape(tr(lang, 'widget.offline'))}</p>
+  <script type="application/json" id="cs-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
+  ${jsx.scripts || ''}
+  <script>${jsx.script || ''}</script>` : '';
+    const policy = usesJsx
+      ? "default-src 'none'; style-src 'unsafe-inline' https:; img-src https: http: data:; font-src https: data:; script-src 'unsafe-inline' 'unsafe-eval' https://unpkg.com; frame-src 'self'; base-uri 'none'; form-action 'none'"
+      : "default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; base-uri 'none'; form-action 'none'";
     return `<!doctype html>
 <html lang="${escape(tr(lang, 'html.lang'))}">
 <head>
@@ -960,7 +1010,7 @@
   <meta name="text-scale" content="scale">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="${policy}">
   <title>${safeTitle}</title>
   <style>
     :root{color-scheme:light dark;--paper:#fbf9f5;--ink:#292728;--muted:#655b56;--border:#ded6cc;--user:#efe7df;--other:#f1eeea;--link:#69404f}
@@ -996,7 +1046,7 @@
     body:has(#view-chat:checked) .user .msg-bubble{border-end-end-radius:.3rem}
     body:has(#view-chat:checked) .assistant .msg-content{font:inherit}
     @media(max-width:30em){body:has(#view-chat:checked) .msg-wrapper .msg-bubble{max-inline-size:94%}}
-    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}
+    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site)}${usesWidgets ? WIDGET_CSS : ''}
   </style>
 </head>
 <body>
@@ -1008,7 +1058,7 @@
   </header>
   <main>
 ${transcript}
-  </main>
+  </main>${scripts}
 </body>
 </html>
 `;
@@ -1094,9 +1144,10 @@ ${transcript}
       .filter(Boolean).join('\n\n') + '\n';
   }
 
-  function serialize(rows, format, title, matchHUD, stats, repair, characterName, lang = 'ko') {
-    if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair);
-    if (format === 'html') return readerHtml(rows, title, matchHUD, characterName, lang);
+  // opts: { site, widgets, jsx } — readerMarkdown · readerHtml 참고. TXT 는 위젯 · 색을 쓰지 않는다.
+  function serialize(rows, format, title, matchHUD, stats, repair, characterName, lang = 'ko', opts = {}) {
+    if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair, { ...opts, lang });
+    if (format === 'html') return readerHtml(rows, title, matchHUD, characterName, lang, opts);
     return readerText(rows, matchHUD, repair, characterName, lang);
   }
 
@@ -1226,7 +1277,7 @@ ${transcript}
   // next_before_index 는 이 페이지에서 가장 작은 index, 더 없으면 null. 첫 인사말은 메시지가 아니라
   // 방 정보(GET /v1/chat/chats/<방>)의 start_setting.start_message 에 있다.
   // 본문 표시: {{img::주소}} = 그림, <br> = 줄바꿈, <StatusBar … /> 같은 대문자 태그 = 제작자 상태창(위젯).
-  // 위젯은 화면에서만 그려지는 카드라 일단 저장하지 않는다(케이브덕과 같다).
+  // 위젯 태그는 본문에서 빼고 메시지의 widgets 로 따로 붙인다(teapotWidgets — HTML 은 JSX 를 되살리고, MD 는 네 칸 표).
   const TEAPOT_PAGE = 100;
   const TEAPOT_IMAGE = /\{\{img::([^}\s]+)\}\}/g;
   const TEAPOT_COMPONENT = /<([A-Z][\w.]*)((?:\s+[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*\/>/g;
@@ -1268,14 +1319,16 @@ ${transcript}
       if (typeof m.user_chat === 'string' && m.user_chat.trim()) {
         rows.push({ _id: m.id + ':user', groupId: m.id, role: 'user', content: teapotBody(m.user_chat) });
       }
-      if (typeof answer === 'string') rows.push({ _id: m.id, groupId: m.id, role: 'assistant', content: teapotBody(answer) });
+      if (typeof answer === 'string') {
+        rows.push({ _id: m.id, groupId: m.id, role: 'assistant', content: teapotBody(answer), widgets: teapotWidgets(answer) });
+      }
     }
     const next = page?.next_before_index;
     const last = next === null || next === undefined;
     const greeting = meta?.start_setting?.start_message;
     if (last && typeof greeting === 'string' && greeting.trim()) {
       const key = 'start-' + meta.oc_id + '-' + (meta.start_setting_idx ?? 0);
-      rows.unshift({ _id: key, groupId: key, role: 'assistant', content: teapotBody(greeting) });
+      rows.unshift({ _id: key, groupId: key, role: 'assistant', content: teapotBody(greeting), widgets: teapotWidgets(greeting) });
     }
     return { messages: rows.reverse(), nextCursor: last ? null : String(next) };
   }
@@ -1285,8 +1338,8 @@ ${transcript}
   //   GET /api/chat/sessions/<방>/chats?page_size=N[&chat_id=<커서>] → { chats: [최신 먼저], has_next }
   // 커서는 이 페이지에서 가장 오래된 chat id, has_next 면 더 오래된 것이 있다. page_size 는 100까지 된다.
   // 첫 대화(greeting)는 인사말이고 query 는 자리 채움('...')이라 유저 메시지로 넣지 않는다.
-  // 표정 그림(media)은 답 맨 앞 그림 단락으로 둔다. 제작자 상태창 · 플레이어 위젯 값(creator_widget_value ·
-  // player_widget_template_value)은 화면에서만 그려지는 카드라 일단 저장하지 않는다.
+  // 표정 그림(media)은 답 맨 앞 그림 단락으로 둔다. 제작자 상태창 · 플레이어 위젯(템플릿 + 값)은 본문에 넣지 않고
+  // 메시지의 widgets 로 따로 붙인다(caveduckWidgets — HTML 은 그대로 그리고, MD 는 네 칸 표).
   const CAVEDUCK_PAGE = 100;
   function caveduckText(value, langs) {
     if (typeof value === 'string') return value;
@@ -1310,7 +1363,7 @@ ${transcript}
       }
       const answer = caveduckText(data.answer, langs);
       if (answer.trim()) parts.push(answer);
-      if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n') });
+      if (parts.length) rows.push({ _id: key, groupId: key, role: 'assistant', content: parts.join('\n\n'), widgets: caveduckWidgets(data) });
       const query = data.greeting ? '' : caveduckText(data.query, langs);
       if (query.trim()) rows.push({ _id: key + ':user', groupId: key, role: 'user', content: query });
     }
@@ -1361,6 +1414,170 @@ ${transcript}
     const oldest = list[0]?.created;
     return { messages: rows.reverse(), nextCursor: last || !oldest ? null : String(oldest) };
   }
+
+  // ── 대화 위젯 · 사이트 글씨 색 (티팟 · 케이브덕 · 로판AI) ──
+  // 위젯은 메시지(AI)의 widgets 에 붙어 온다: { kind, name, fields, html?, tag?, props? }
+  //   kind 'html' = 이미 채운 HTML(케이브덕 템플릿), 'jsx' = 티팟 JSX 태그(코드는 방 단위로 따로),
+  //   'state' = 그림 없이 값만(케이브덕 environment_state).
+  // MD 에는 턴 · 일시 · 날씨 · 장소 네 칸만 표로 넣는다. 값이 있는 칸만 넣는다.
+  // HTML 에는 위젯을 화면처럼 그린다. '위젯 빼기'를 켜면 둘 다 넣지 않는다.
+  // 글씨 색은 세 화면(어두운 테마)에서 잰 값이다. 세 곳 모두 원문의 *별표* = 지문, 나머지 = 대사.
+  const SITE_COLORS = {
+    teapot: { dialogue: '#d4d4af', narration: '#ffffffcc', user: '#d4d4af', userNarration: '#ffffffcc', italic: false },
+    caveduck: { dialogue: '#fdc700', narration: '#d1d5db', user: '#efa8ed', userNarration: '#d1d5db', italic: true },
+    rofan: { dialogue: '#ffffff', narration: '#ffc200', user: '#818cf8', userNarration: '#a3a3a3', italic: true }
+  };
+  const siteColors = site => Object.hasOwn(SITE_COLORS, site) ? SITE_COLORS[site] : null;
+
+  // 위젯 값 이름 → 네 칸. 이름은 위젯마다 달라서 같은 뜻을 묶는다(대소문자 · 공백 · _ · - 무시).
+  // 장소 쪽 영어 이름은 loca 로 시작하는 낱말 하나로 받는다.
+  const WIDGET_KEYS = [
+    ['turn', /^(?:turn(?:number|no|num|count)?|턴|턴수|회차)$/],
+    ['when', /^(?:datetime|일시)$/],
+    ['date', /^(?:(?:current)?date|날짜|일자)$/],
+    ['day', /^(?:dayofweek|weekday|요일)$/],
+    ['time', /^(?:(?:current)?time|시간|시각)$/],
+    ['weather', /^(?:weather|날씨)$/],
+    ['place', /^(?:loca[a-z]*|place|위치|장소|현재위치)$/]
+  ];
+  const EMPTY_VALUE = /^[\s\-–—─·.]*$/;
+  function widgetFields(values) {
+    const found = {};
+    if (!values || typeof values !== 'object') return {};
+    for (const [name, raw] of Object.entries(values)) {
+      if (typeof raw !== 'string' && typeof raw !== 'number') continue;
+      const value = String(raw).replace(/\s+/g, ' ').trim();
+      if (EMPTY_VALUE.test(value)) continue;
+      const key = WIDGET_KEYS.find(([, test]) => test.test(name.toLowerCase().replace(/[\s_-]/g, '')))?.[0];
+      if (key && !(key in found)) found[key] = value;
+    }
+    const when = found.when || [found.date, found.day, found.time].filter(Boolean).join(' ');
+    const out = {};
+    if (found.turn) out.turn = found.turn;
+    if (when) out.when = when;
+    if (found.weather) out.weather = found.weather;
+    if (found.place) out.place = found.place;
+    return out;
+  }
+  // 한 메시지의 위젯 여럿에서 칸마다 먼저 나온 값을 쓴다.
+  function mergedFields(widgets) {
+    const out = {};
+    for (const widget of Array.isArray(widgets) ? widgets : []) {
+      for (const [key, value] of Object.entries(widget?.fields || {})) if (!(key in out) && value) out[key] = value;
+    }
+    return out;
+  }
+  const WIDGET_ROWS = ['turn', 'when', 'weather', 'place'];
+  function widgetTable(widgets, lang = 'ko') {
+    const fields = mergedFields(widgets);
+    const cell = value => String(value).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+    const rows = WIDGET_ROWS.filter(key => fields[key]).map(key => '| ' + tr(lang, 'widget.' + key) + ' | ' + cell(fields[key]) + ' |');
+    return rows.length ? ['| ' + tr(lang, 'widget.item') + ' | ' + tr(lang, 'widget.value') + ' |', '|---|---|', ...rows].join('\n') : '';
+  }
+
+  // 티팟 JSX 태그의 속성 → 값. "글" · '글' · {숫자} · {"글"} 만 읽고 나머지 식은 건너뛴다.
+  const JSX_ATTR = /([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g;
+  function jsxProps(attrs) {
+    const props = {};
+    for (const m of String(attrs ?? '').matchAll(JSX_ATTR)) {
+      if (m[2] !== undefined || m[3] !== undefined) props[m[1]] = m[2] ?? m[3];
+      else if (m[4] !== undefined) {
+        const expr = m[4].trim();
+        if (/^-?\d+(?:\.\d+)?$/.test(expr)) props[m[1]] = expr;
+        else if (/^"[^"\\]*"$|^'[^'\\]*'$/.test(expr)) props[m[1]] = expr.slice(1, -1);
+      }
+    }
+    return props;
+  }
+  function teapotWidgets(text) {
+    if (typeof text !== 'string' || !/<[A-Z]/.test(text)) return [];
+    return [...text.matchAll(new RegExp(TEAPOT_COMPONENT.source, 'g'))].map(m => {
+      const props = jsxProps(m[2]);
+      return { kind: 'jsx', name: m[1], tag: m[0], props, fields: widgetFields(props) };
+    });
+  }
+
+  // 케이브덕 위젯 템플릿: {{이름}} 자리에 값(또는 txt_ 글)을 넣는다. 값은 글자로만 넣는다(줄바꿈은 <br>).
+  function fillTemplate(template, values, labels) {
+    const pick = name => {
+      for (const source of [values, labels]) {
+        if (source && typeof source === 'object' && Object.hasOwn(source, name)) {
+          const value = source[name];
+          if (typeof value === 'string' || typeof value === 'number') return escape(String(value)).replace(/\r?\n/g, '<br>');
+        }
+      }
+      return '';
+    };
+    return String(template ?? '').replace(/\{\{\s*([^{}\r\n]+?)\s*\}\}/g, (all, name) => pick(name));
+  }
+  // 제작자 HTML을 내보내기 파일에 그대로 넣기 전에 거른다. 스크립트 · 틀 · 폼 · 이벤트 속성 · javascript: 주소를 빼고,
+  // 짝 없는 닫는 태그는 버리고 안 닫힌 태그는 끝에서 닫는다(위젯 밖 본문 구조를 깨지 않게).
+  const VOID_TAGS = new Set(['area', 'br', 'col', 'hr', 'img', 'source', 'track', 'wbr', 'input']);
+  const DROP_WHOLE = 'script|iframe|frame|frameset|object|embed|noscript|template|title';   // 안의 내용까지 뺀다
+  const DROP_TAGS = DROP_WHOLE + '|link|meta|base|form|head|html|body';                       // 태그만 뺀다
+  const WIDGET_TAG = /<(\/?)([A-Za-z][\w:-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>/g;
+  function safeWidgetHtml(html) {
+    const text = String(html ?? '')
+      .replace(new RegExp('<(' + DROP_WHOLE + ')\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>', 'gi'), '')
+      .replace(new RegExp('<\\/?(?:' + DROP_TAGS + ')\\b[^>]*>', 'gi'), '')
+      .replace(/<!--[\s\S]*?-->/g, '');
+    const stack = [];
+    const out = text.replace(WIDGET_TAG, (all, closing, rawName, attrs, selfClosing) => {
+      const name = rawName.toLowerCase();
+      if (closing) {
+        const at = stack.lastIndexOf(name);
+        if (at < 0) return '';
+        stack.length = at;
+        return '</' + name + '>';
+      }
+      const kept = attrs.replace(/\s+([^\s"'>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g, (attr, key, value = '') => {
+        const plain = value.replace(/^["']|["']$/g, '').replace(/[\s\x00-\x1f]+/g, '').toLowerCase();
+        if (/^on/i.test(key) || /^(?:srcdoc|formaction|action)$/i.test(key)) return '';
+        if (/^(?:href|src|xlink:href|poster|background)$/i.test(key) && /^(?:javascript|vbscript|data:text)/.test(plain)) return '';
+        return attr;
+      });
+      if (!selfClosing && !VOID_TAGS.has(name)) stack.push(name);
+      return '<' + name + kept + (selfClosing ? ' /' : '') + '>';
+    });
+    return out + stack.reverse().map(name => '</' + name + '>').join('');
+  }
+  function caveduckWidgets(data) {
+    const widgets = [];
+    const parts = [['creator', data?.creator_widget_template, data?.creator_widget_value, data?.creator_widget_labels],
+      ['player', data?.player_widget_template, data?.player_widget_template_value, data?.player_widget_template_labels]];
+    for (const [name, template, values, labels] of parts) {
+      if (!values || typeof values !== 'object') continue;
+      const fields = widgetFields(values);
+      if (typeof template === 'string' && template.trim()) {
+        widgets.push({ kind: 'html', name, html: safeWidgetHtml(fillTemplate(template, values, labels)), fields });
+      } else if (Object.keys(fields).length) widgets.push({ kind: 'state', name, fields });   // 템플릿이 없으면 값만
+    }
+    const state = data?.environment_state;
+    if (state && typeof state === 'object') {
+      const fields = widgetFields({ time: state.time, weather: state.weather, place: state.place });
+      if (Object.keys(fields).length) widgets.push({ kind: 'state', name: 'environment', fields });
+    }
+    return widgets;
+  }
+
+  // HTML 위젯 덩어리. JSX(티팟)는 jsx.frame 이 있으면 sandbox iframe 으로, 없으면 값 표로 그린다.
+  function widgetPropsTable(widget) {
+    const rows = Object.entries(widget.props || {}).map(([key, value]) =>
+      '<tr><th>' + escape(key) + '</th><td>' + escape(String(value)).replace(/\\n|\r?\n/g, '<br>') + '</td></tr>');
+    return '<table class="widget-props"><caption>' + escape(widget.name || '') + '</caption>' + rows.join('') + '</table>';
+  }
+  function widgetsHtml(widgets, jsx) {
+    const parts = [];
+    for (const widget of Array.isArray(widgets) ? widgets : []) {
+      if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + widget.html + '</div>');
+      else if (widget?.kind === 'jsx') {
+        const fallback = widgetPropsTable(widget);
+        parts.push(jsx?.frame ? '<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="' + escape(widget.name || 'widget') +
+          '" data-tag="' + escape(widget.tag || '') + '" srcdoc="' + escape(jsx.frame(fallback)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
+      }
+    }
+    return parts.length ? '<div class="widgets">' + parts.join('\n') + '</div>' : '';
+  }
   // @@TEXT_END
 
   // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
@@ -1396,7 +1613,8 @@ ${transcript}
   const ui = host.attachShadow({ mode: 'open' });
   // 스위치 이름 → 문장 키. 문장은 I18N에 있다.
   const cleanerLabels = { images: 'clean.images', ooc: 'clean.ooc', urls: 'clean.urls', comments: 'clean.comments',
-    context: 'clean.context', blanks: 'clean.blanks' };
+    context: 'clean.context', blanks: 'clean.blanks', ...(TURN_BUBBLE ? { widgets: 'clean.widgets' } : {}) };
+  const OFF_BY_DEFAULT = new Set(['widgets']);   // 위젯 빼기는 켜야만 뺀다(기본은 위젯을 넣는다)
   const repairLabels = { join: 'repair.join', images: 'repair.images', fences: 'repair.fences', inline: 'repair.inline' };
   const cleanerKey = 'chirona.turnExport.cleaner';
   let cleaner = {};
@@ -1524,7 +1742,7 @@ ${transcript}
     for (const key of Object.keys(labels)) {
       const box = $('#' + prefix + '-' + key);
       const setting = prefix === 'clean' ? key : 'repair-' + key;
-      box.checked = cleaner[setting] !== false;
+      box.checked = OFF_BY_DEFAULT.has(setting) ? cleaner[setting] === true : cleaner[setting] !== false;
       box.onchange = () => {
         cleaner[setting] = box.checked;
         try { localStorage.setItem(cleanerKey, JSON.stringify(cleaner)); } catch {}
@@ -1535,6 +1753,7 @@ ${transcript}
   bindSwitches('repair', repairLabels);
   const switches = (prefix, labels) =>
     Object.fromEntries(Object.keys(labels).map(key => [key, $('#' + prefix + '-' + key).checked]));
+  const widgetsOff = () => !!$('#clean-widgets')?.checked;
   const chosenFormat = () => ui.querySelector('input[name="format"]:checked')?.value || 'md';
   ui.querySelectorAll('input[name="format"]').forEach(input => {
     input.addEventListener('change', () => {
@@ -1784,23 +2003,110 @@ ${transcript}
     } catch {} finally { db?.close(); }
     throw Error(t('err.t.login'));
   }
-  async function teapotGet(path) {
+  async function teapotGet(path, base = 'chat/chats/') {
     const session = await teapotToken();
     if (session.expirationTime && session.expirationTime < Date.now()) throw Error(t('err.t.expired'));
-    const response = await plaitoonRequest('https://api.teapotchat.com/v1/chat/chats/' + path,
+    const response = await plaitoonRequest('https://api.teapotchat.com/v1/' + base + path,
       { credentials: 'omit', headers: { Authorization: 'Bearer ' + session.accessToken } }, 'err.t.timeout');
     if (response.status === 401) throw Error(t('err.t.expired'));
     if (response.status !== 200) throw Error(t('err.t.status', { n: response.status }));
     try { return await response.json(); } catch { throw Error(t('err.t.format')); }
   }
-  let teapotCache = null;   // { room, meta }
+  // 위젯(JSX) 코드는 방 설정(states)에 있다. 없으면 캐릭터 상세에서 찾는다. 못 읽어도 대화 저장은 그대로 한다(위젯은 값 표로).
+  async function teapotComponents(room, meta) {
+    const pick = list => (Array.isArray(list) ? list : [])
+      .filter(c => c && c.enabled !== false && /^[A-Za-z_]\w*$/.test(c.name) && typeof c.code === 'string' && c.code.trim())
+      .map(c => ({ name: c.name, code: c.code }));
+    try {
+      const found = pick((await teapotGet(room + '/states'))?.states?.jsx_component?.components);
+      if (found.length) return found;
+    } catch {}
+    try {
+      if (meta?.oc_id) return pick((await teapotGet(encodeURIComponent(meta.oc_id) + '?include=detail', 'characters/'))?.jsx_components);
+    } catch {}
+    return [];
+  }
+  let teapotCache = null;   // { room, meta, components }
   async function teapotPage(id, cursor) {
     const room = encodeURIComponent(id);
-    if (teapotCache?.room !== id) teapotCache = { room: id, meta: await teapotGet(room + '?include_deleted=true') };
+    if (teapotCache?.room !== id) {
+      const meta = await teapotGet(room + '?include_deleted=true');
+      teapotCache = { room: id, meta, components: await teapotComponents(room, meta) };
+    }
     const query = '?limit=' + TEAPOT_PAGE + (cursor ? '&before_index=' + encodeURIComponent(cursor) : '');
     const page = await teapotGet(room + '/messages' + query);
     if (!Array.isArray(page?.messages)) throw Error(t('err.t.format'));
     return teapotRows(page, teapotCache.meta);
+  }
+
+  // 티팟 JSX 위젯을 내보낸 HTML 안에서 되살리는 두 조각. 티팟 화면과 같은 방식이다:
+  //   바깥 문서가 Babel 로 위젯 코드와 태그를 한 번씩 컴파일해 iframe 에 보낸다.
+  //   iframe(sandbox="allow-scripts", 출처 없음)은 React 18 로 그리고 제 높이를 알려 준다.
+  // 코드를 못 받거나 그리다 실패하면 iframe 안에 미리 넣어 둔 값 표가 그대로 남는다.
+  const JSX_CDN = 'https://unpkg.com/';
+  const JSX_PAGE_LIBS = '<script src="' + JSX_CDN + '@babel/standalone@7.26.4/babel.min.js" crossorigin="anonymous"></script>';
+  const JSX_PAGE_SCRIPT = `(() => {
+  let lib = null;
+  const source = () => { try { return JSON.parse(document.getElementById('cs-jsx').textContent); } catch { return []; } };
+  const compile = code => Babel.transform(code, { presets: ['react'], sourceType: 'script' }).code;
+  const frameOf = win => [...document.querySelectorAll('iframe.widget-jsx')].find(f => f.contentWindow === win);
+  addEventListener('message', event => {
+    const data = event.data, frame = frameOf(event.source);
+    if (!frame || !data || typeof data !== 'object') return;
+    if (data.type === 'cs-widget-height') {
+      const h = Number(data.height);
+      if (h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
+    } else if (data.type === 'cs-widget-ready' && typeof Babel !== 'undefined') {
+      try {
+        if (lib === null) lib = compile(source().map(c => c.code).join('\\n;\\n'));
+        event.source.postMessage({ type: 'cs-widget-code', lib, tag: compile('(' + frame.dataset.tag + ')') }, '*');
+      } catch (error) { console.warn('[widget]', error); }
+    }
+  });
+})();`;
+  function jsxFrame(fallback) {
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;color:#e5e5e5;font:13px/1.45 system-ui,sans-serif}
+.widget-props{border-collapse:collapse}.widget-props caption{text-align:start;font-weight:700;opacity:.7}
+.widget-props th,.widget-props td{padding:2px 8px;border:1px solid #555;text-align:start;vertical-align:top}</style></head>
+<body><div id="root">${fallback}</div>
+<script src="${JSX_CDN}react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="${JSX_CDN}react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script>(() => {
+  const root = document.getElementById('root'), fallback = root.innerHTML;
+  const height = () => parent.postMessage({ type: 'cs-widget-height', height: Math.ceil(document.body.scrollHeight) }, '*');
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(height).observe(document.body);
+  height();
+  let done = false, tries = 0;
+  addEventListener('message', event => {
+    const data = event.data;
+    if (done || event.source !== parent || !data || data.type !== 'cs-widget-code' || typeof ReactDOM === 'undefined') return;
+    done = true;
+    try {
+      for (const name of ['useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'useReducer', 'useContext',
+        'useLayoutEffect', 'useId', 'useTransition', 'useDeferredValue', 'useSyncExternalStore']) {
+        if (typeof React[name] === 'function') self[name] = React[name];
+      }
+      self.sendToChat = self.sendToReroll = () => {};
+      self.getPrevUserMessage = self.getPrevCharMessage = () => '';
+      (0, eval)(data.lib);
+      const element = (0, eval)(data.tag);
+      class Guard extends React.Component {
+        constructor(props) { super(props); this.state = { failed: false }; }
+        static getDerivedStateFromError() { return { failed: true }; }
+        render() { return this.state.failed ? React.createElement('div', { dangerouslySetInnerHTML: { __html: fallback } }) : this.props.children; }
+      }
+      ReactDOM.createRoot(root).render(React.createElement(Guard, null, element));
+      setTimeout(height, 60);
+    } catch (error) { root.innerHTML = fallback; height(); }
+  });
+  const ready = () => {
+    if (done || tries++ > 80) return;
+    if (typeof ReactDOM !== 'undefined') parent.postMessage({ type: 'cs-widget-ready' }, '*');
+    setTimeout(ready, 250);
+  };
+  ready();
+})();<\/script></body></html>`;
   }
 
   // 케이브덕: 같은 사이트 API라 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
@@ -1884,6 +2190,7 @@ ${transcript}
         const { hudTurn, turn, hudLabel } = detectTurns(body, matchHUD);
         const row = { id: m._id, groupId: m.messageGroupId ?? m.groupId, body,
           role: m.role === 'user' ? '유저' : m.role === 'assistant' ? 'AI' : (m.role || 'AI'), hudTurn, turn, hudLabel };
+        if (Array.isArray(m.widgets) && m.widgets.length) row.widgets = m.widgets;
         if (continuation && !joinBrokenPair(row, continuation, repair, matchHUD)) return rows.reverse();
         rows.push(row);
         if (continuation) continuation = row;
@@ -1984,7 +2291,10 @@ ${transcript}
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const mime = { md:'text/markdown', html:'text/html', txt:'text/plain' }[format];
     const stats = {};
-    const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang)], {type: mime + ';charset=utf-8'}));
+    const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
+    const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', widgets: !widgetsOff(),
+      jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
+    const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang, opts)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
     a.href = url;
     a.download = [name, room.slice(-6), range, stamp].join('_') + '.' + format;
