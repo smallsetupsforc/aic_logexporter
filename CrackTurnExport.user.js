@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.0
+// @version      1.12.1
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.0';
+  const EXPORTER = 'crack-turn-export 1.12.1';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -994,11 +994,11 @@
       const user = row.role === '유저';
       const name = user ? userName : (row.hudLabel || (Number.isSafeInteger(row.turn) ? '#' + row.turn : ''));
       const heading = name ? '<h2 class="speaker">' + escape(name) + '</h2>' : '';
-      const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx, userName) : '';
+      const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx, userName, title) : '';
       const inline = siteColors(opts.site) ? inlineHtmlParts(row.body) : [{ text: row.body }];
       if (showWidgets && inline.some(part => part.html)) usesWidgets = true;
       const content = inline.map(part => part.html === undefined ? transcriptBlocks(part.text, matchHUD, 0, !user)
-        : showWidgets ? '<div class="widget widget-inline">' + inlineHtmlMarkup(part.html).replace(/\{\{\s*user\s*\}\}/gi, escape(userName)) + '</div>' : '').join('\n');
+        : showWidgets ? '<div class="widget widget-inline">' + fillNames(inlineHtmlMarkup(part.html, part.fenced), userName, title) + '</div>' : '').join('\n');
       if (widgets) usesWidgets = true;
       if (widgets.includes('class="widget-jsx"')) usesJsx = true;
       return '<article class="msg-wrapper ' + (user ? 'user' : 'assistant') + '"><div class="msg-bubble">' + heading +
@@ -1157,7 +1157,9 @@ ${transcript}
 
   // opts: { site, widgets, jsx } — readerMarkdown · readerHtml 참고. TXT 는 위젯 · 색을 쓰지 않는다.
   function serialize(rows, format, title, matchHUD, stats, repair, characterName, lang = 'ko', opts = {}) {
-    if (format !== 'html' && siteColors(opts?.site)) rows = rows.map(row => hasInlineHtml(row.body) ? { ...row, body: stripInlineHtml(row.body) } : row);
+    // MD · TXT: 답 속 HTML 덩어리는 본문에서 뺀다. MD 는 그 글을 위젯 접힌 칸으로 답 끝에 남긴다(게시판 같은 것).
+    if (format !== 'html' && siteColors(opts?.site)) rows = rows.map(row => !hasInlineHtml(row.body) ? row : { ...row, body: stripInlineHtml(row.body),
+      ...(format === 'md' && opts.widgets !== false ? { widgets: [...(Array.isArray(row.widgets) ? row.widgets : []), ...inlineHtmlWidgets(row.body)] } : {}) });
     if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair, { ...opts, lang });
     if (format === 'html') return readerHtml(rows, title, matchHUD, characterName, lang, opts);
     return readerText(rows, matchHUD, repair, characterName, lang);
@@ -1544,7 +1546,7 @@ ${transcript}
           if (typeof value === 'string' || typeof value === 'number') return escape(String(value)).replace(/\r?\n/g, '<br>');
         }
       }
-      return /^user$/i.test(name) ? '{{user}}' : '';   // 유저 이름은 저장할 때 HTML 에서 채운다
+      return /^(user|char)$/i.test(name) ? '{{' + name.toLowerCase() + '}}' : '';   // 유저 · 캐릭터 이름은 저장할 때 HTML 에서 채운다
     };
     return String(template ?? '').replace(/\{\{\s*([^{}\r\n]+?)\s*\}\}/g, (all, name) => pick(name));
   }
@@ -1604,10 +1606,11 @@ ${transcript}
       '<tr><th>' + escape(key) + '</th><td>' + escape(String(value)).replace(/\\n|\r?\n/g, '<br>') + '</td></tr>');
     return '<table class="widget-props"><caption>' + escape(widget.name || '') + '</caption>' + rows.join('') + '</table>';
   }
-  function widgetsHtml(widgets, jsx, userName = '') {
+  const fillNames = (html, userName, charName) => html.replace(/\{\{\s*user\s*\}\}/gi, escape(userName)).replace(/\{\{\s*char\s*\}\}/gi, escape(charName));
+  function widgetsHtml(widgets, jsx, userName = '', charName = '') {
     const parts = [];
     for (const widget of Array.isArray(widgets) ? widgets : []) {
-      if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + widget.html.replace(/\{\{user\}\}/gi, escape(userName)) + '</div>');
+      if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + fillNames(widget.html, userName, charName) + '</div>');
       else if (widget?.kind === 'jsx') {
         // 저장할 때 미리 그린 그림(오프라인에서도 보임) → 없으면 값 표. 온라인이면 iframe 이 그 위에 다시 그린다.
         const drawn = drawnOf(jsx?.rendered, widget.tag).html;
@@ -1629,8 +1632,9 @@ ${transcript}
   function widgetCallouts(widgets, rendered) {
     const out = [];
     for (const widget of Array.isArray(widgets) ? widgets : []) {
-      if (widget?.kind !== 'jsx' || WIDGET_ROWS.some(key => widget.fields?.[key])) continue;
-      let text = drawnOf(rendered, widget.tag).text.replace(/\r\n?/g, '\n').replace(/[ \t\u00a0]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      const kind = widget?.kind;
+      if ((kind !== 'jsx' && kind !== 'text') || WIDGET_ROWS.some(key => widget.fields?.[key])) continue;
+      let text = (kind === 'text' ? String(widget.text || '') : drawnOf(rendered, widget.tag).text).replace(/\r\n?/g, '\n').replace(/[ \t\u00a0]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
       if (!text) continue;
       if (text.length > WIDGET_TEXT_LIMIT) text = text.slice(0, WIDGET_TEXT_LIMIT).trimEnd() + ' …';
       const name = String(widget.name || 'widget').replace(/[^\w가-힣 .-]/g, '').trim() || 'widget';
@@ -1642,11 +1646,21 @@ ${transcript}
   // 본문 속 HTML 덩어리: 티팟 · 케이브덕 · 로판AI 화면은 답에 쓴 HTML(상태 카드 같은 것)을 그대로 그린다.
   // 줄 머리가 블록 태그로 시작하면 그 태그가 닫힐 때까지 한 덩어리. 끝내 안 닫히면 그 단락(빈 줄 앞)까지만.
   const INLINE_HTML_START = /^[ \t]*<(div|details|section|aside|article|header|footer|table|center|figure|nav|main)\b[^>]*>/i;
+  // 케이브덕 '커뮤니티' 단축어처럼 ```html 울타리 안에 HTML 만 쓴 답도 화면은 그대로 그린다 → 같은 덩어리로 본다.
+  const HTML_FENCE = /^[ \t]*```[ \t]*html[ \t]*$/i, FENCE_END = /^[ \t]*```[ \t]*$/;
   function inlineHtmlParts(body) {
     const lines = String(body ?? '').split('\n'), parts = [];
     let text = [];
     const flush = () => { if (text.length) parts.push({ text: text.join('\n') }); text = []; };
     for (let i = 0; i < lines.length; i++) {
+      if (HTML_FENCE.test(lines[i])) {
+        let close = -1;
+        for (let j = i + 1; j < lines.length; j++) if (FENCE_END.test(lines[j])) { close = j; break; }
+        // 답이 중간에 끊겨 닫는 울타리가 없으면 답 끝까지. 끝의 반쯤 쓴 태그(<span style=)는 버린다.
+        const last = close > i ? close : lines.length;
+        const inner = lines.slice(i + 1, last).join('\n').replace(/<[^<>]*$/, '');
+        if (/^\s*</.test(inner)) { flush(); parts.push({ html: inner.trim(), fenced: true }); i = last; continue; }
+      }
       const start = lines[i].match(INLINE_HTML_START);
       if (!start) { text.push(lines[i]); continue; }
       const name = start[1].toLowerCase();
@@ -1672,8 +1686,33 @@ ${transcript}
     return inlineHtmlParts(body).filter(part => part.text !== undefined).map(part => part.text.replace(/^\n+|\n+$/g, ''))
       .filter(Boolean).join('\n\n');
   }
+  // MD: HTML 덩어리를 글로. 블록 태그 · <br> 은 줄 나눔, 칸(td · th)은 ' · ', 태그는 지우고 글자 참조는 푼다.
+  // 기호뿐인 줄은 뺀다. 첫 줄은 접힌 칸 이름으로 쓴다.
+  const HTML_ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  function htmlText(html) {
+    const text = String(html ?? '')
+      .replace(/<(style|script|template)\b[\s\S]*?<\/\1\s*>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\r?\n/g, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<(?:td|th)\b[^>]*>/gi, '').replace(/<\/(?:td|th)\s*>/gi, ' · ')
+      .replace(/<\/?(?:div|p|details|summary|section|aside|article|header|footer|table|thead|tbody|tr|ul|ol|li|h[1-6]|center|figure|figcaption|nav|main|blockquote|hr|pre)\b[^>]*>/gi, '\n')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, code) => code[0] === '#'
+        ? String.fromCodePoint(parseInt(code[1].toLowerCase() === 'x' ? code.slice(2) : code.slice(1), code[1].toLowerCase() === 'x' ? 16 : 10) || 32)
+        : HTML_ENTITY[code.toLowerCase()] ?? all);
+    return text.split('\n').map(line => line.replace(/\s+/g, ' ').trim().replace(/(?:· ?)+$/, '').replace(/^(?:· ?)+/, '').replace(/· (?:· )+/g, '· ').trim())
+      .filter(line => /[\p{L}\p{N}]/u.test(line)).join('\n');
+  }
+  function inlineHtmlWidgets(body) {
+    return inlineHtmlParts(body).filter(part => part.html).map(part => {
+      const [name = 'HTML', ...rest] = htmlText(part.html).split('\n');
+      return { kind: 'text', name: name.slice(0, 40), text: rest.join('\n') };
+    }).filter(widget => widget.text);
+  }
   // HTML: 줄바꿈은 <br>(사이트가 그리는 것과 같다), 거른 뒤 <style> 은 문서 전체에 번지므로 뺀다.
-  const inlineHtmlMarkup = html => safeWidgetHtml(String(html).replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
+  // ```html 울타리 안은 HTML 소스라 줄바꿈이 그냥 빈칸이다.
+  const inlineHtmlMarkup = (html, fenced = false) => safeWidgetHtml(fenced ? String(html) : String(html).replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
   // @@TEXT_END
 
   // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
@@ -1949,6 +1988,7 @@ ${transcript}
   }
 
   function place() {
+    if (!host.isConnected && document.body) document.body.append(host);
     if (!room) return;
     if (HEADER_SITE) { placeInput(); return; }
     const visible = selector => Array.from(document.querySelectorAll(selector)).find(inLayout);
@@ -2800,6 +2840,8 @@ ${JSX_REACT}
       for (const node of [...record.addedNodes, ...record.removedNodes]) {
         // 화면이 입력창을 다시 그리며 저장 버튼을 떼어 내면 다시 붙인다.
         if (node === plus && !plus.isConnected) needsPlace = true;
+        // 케이브덕은 처음 그린 뒤 body 를 다시 맞추며 낯선 자식(패널 상자)을 떼어 낸다 → 다시 붙인다.
+        if (node === host && !host.isConnected) needsPlace = true;
         if (node.nodeType !== 1 || node === dock || node === plus || node === host) continue;
         if (node.matches(group) || node.querySelector(group)) needsDecorate = true;
         if (node.matches(toolButton) || node.querySelector(toolButton)) needsPlace = true;

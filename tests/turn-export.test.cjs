@@ -13,7 +13,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, siteColors, shadeColor };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -665,8 +665,27 @@ async function caveduck() {
   assert.deepEqual({ ...filled[0].fields }, { turn: '7', when: '2041.11.02 12:00', place: '<북쪽> 등대' });
   assert.equal(filled[1].html, '<p>진행 중</p>');
   const named = api.caveduckWidgets({ creator_widget_template: '<b>{{user}} · {{ char }}</b>', creator_widget_value: { 위치: '등대' } });
-  assert.equal(named[0].html, '<b>{{user}} · </b>', '유저 이름은 HTML 저장 때 채운다');
-  assert.match(api.serialize([{ role: 'AI', body: '"응."', widgets: named }], 'html', '등대', null, {}, allRepairs, '도<하>', 'ko', { site: 'caveduck' }), /<b>도&lt;하&gt; · <\/b>/);
+  assert.equal(named[0].html, '<b>{{user}} · {{char}}</b>', '유저 · 캐릭터 이름은 HTML 저장 때 채운다');
+  assert.match(api.serialize([{ role: 'AI', body: '"응."', widgets: named }], 'html', '등<대>', null, {}, allRepairs, '도<하>', 'ko', { site: 'caveduck' }), /<b>도&lt;하&gt; · 등&lt;대&gt;<\/b>/, '{{char}} = 채팅 제목(캐릭터 이름)');
+  // 케이브덕 '커뮤니티' 단축어: ```html 울타리 안 HTML 게시판. HTML 은 제자리에(줄바꿈은 <br> 아님), MD 는 글로 바꾼 접힌 칸, TXT 는 뺀다
+  const board = '```html\n<div style="color:#161513">\n  <div>■ RF-NET</div>\n  <details open><summary><span>[잡담]</span> 물 끊김 &amp; 정전</summary>\n    <div>본문 <b>한 줄</b><br>둘째 줄</div>\n    <table><tr><td>익명</td><td>15:18</td></tr></table>\n  </details>\n</div>\n```';
+  const boardParts = api.inlineHtmlParts(board);
+  assert.equal(boardParts.length, 1);
+  assert.ok(boardParts[0].fenced && boardParts[0].html.startsWith('<div style="color:#161513">') && boardParts[0].html.endsWith('</div>'));
+  const cut = api.inlineHtmlParts('앞 글\n\n```html\n<div>\n  <span>잘린 답</span>\n  <span style=');
+  assert.deepEqual(Array.from(cut, p => p.html ?? p.text), ['앞 글\n', '<div>\n  <span>잘린 답</span>'], '닫는 울타리가 없으면 답 끝까지, 반쯤 쓴 태그는 버림');
+  assert.equal(api.inlineHtmlParts('```html\n그냥 글\n```').length, 1, 'HTML 로 시작하지 않으면 그대로 글(코드 블록)');
+  assert.equal(api.inlineHtmlParts('```html\n그냥 글\n```')[0].text, '```html\n그냥 글\n```');
+  assert.equal(api.htmlText(boardParts[0].html), '■ RF-NET\n[잡담] 물 끊김 & 정전\n본문 한 줄\n둘째 줄\n익명 · 15:18');
+  const boardHtml = api.serialize([{ role: 'AI', body: board }], 'html', 'DUX-4', null, {}, allRepairs, '도하', 'ko', { site: 'caveduck' });
+  assert.match(boardHtml, /<div class="widget widget-inline"><div style="color:#161513">\n  <div>■ RF-NET<\/div>/, '울타리 HTML 은 줄바꿈을 <br> 로 바꾸지 않는다');
+  assert.ok(!/```html|&lt;div/.test(boardHtml), '코드 블록으로 남지 않음');
+  const boardMd = api.serialize([{ role: 'AI', body: board }], 'md', 'DUX-4', null, {}, allRepairs, '', 'ko', { site: 'caveduck' });
+  assert.ok(boardMd.includes('> [!widget]- RF-NET\n> \\[잡담\\] 물 끊김 & 정전\n> 본문 한 줄\n> 둘째 줄\n> 익명 · 15:18'), boardMd);
+  assert.ok(!/```|<div/.test(boardMd));
+  assert.ok(!/\[!widget\]/.test(api.serialize([{ role: 'AI', body: board }], 'md', 'DUX-4', null, {}, allRepairs, '', 'ko', { site: 'caveduck', widgets: false })), '위젯 빼기면 접힌 칸 없음');
+  assert.ok(!/RF-NET|```/.test(api.serialize([{ role: 'AI', body: board }], 'txt', 'DUX-4', null, {}, allRepairs, '', 'ko', { site: 'caveduck' })), 'TXT 는 뺀다');
+  assert.match(api.serialize([{ role: 'AI', body: board }], 'md', 'DUX-4', null, {}, allRepairs, '', 'ko'), /^```html$/m, '크랙(사이트 없음)은 예전처럼 코드 블록');
   assert.equal(api.safeWidgetHtml('<details open><summary>a</summary><iframe src="x"></iframe><img src=x onerror=alert(1)></details></div></div>'),
     '<details open><summary>a</summary><img src=x></details>', '짝 없는 닫는 태그는 버린다');
   assert.equal(api.widgetTable(filled, 'ko'), '| 항목 | 내용 |\n|---|---|\n| 턴 | 7 |\n| 일시 | 2041.11.02 12:00 |\n| 날씨 | 비 |\n| 장소 | <북쪽> 등대 |', '칸마다 먼저 나온 값, 빈 칸은 다음 위젯 값');
