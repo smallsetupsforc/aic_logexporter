@@ -555,6 +555,13 @@ async function teapot() {
   assert.match(live, /script-src 'unsafe-inline' 'unsafe-eval' https:\/\/unpkg\.com/);
   assert.match(live, /<script type="application\/json" id="cs-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
   assert.match(live, /@media\(prefers-color-scheme:dark\)\{\.assistant \.msg-content\{color:#d4d4af\}/, '사이트 색');
+  assert.match(live, /<p class="widget-note">위젯은 저장한 때의 모습입니다\./);
+  // 저장할 때 미리 그린 그림이 있으면 값 표 대신 그것(오프라인에서도 보임). 다른 realm 의 Map 이어도 된다.
+  const drawn = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([[widget.tag, '<div style="color:red">그린 위젯</div>']]) } });
+  assert.match(drawn, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;div style=&quot;color:red&quot;&gt;그린 위젯&lt;\/div&gt;&lt;\/body&gt;"/);
+  assert.ok(!/srcdoc="[^"]*widget-props/.test(drawn), '그림이 있으면 값 표 없음');
+  const missed = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([['<Other />', 'x']]) } });
+  assert.match(missed, /srcdoc="[^"]*widget-props/, '그 태그의 그림이 없으면 값 표');
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
   assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);

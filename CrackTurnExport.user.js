@@ -102,7 +102,7 @@
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
-      'widget.item': '항목', 'widget.value': '내용', 'widget.turn': '턴', 'widget.when': '일시', 'widget.weather': '날씨', 'widget.place': '장소', 'widget.offline': '위젯 그림은 인터넷이 연결돼 있을 때 보입니다.',
+      'widget.item': '항목', 'widget.value': '내용', 'widget.turn': '턴', 'widget.when': '일시', 'widget.weather': '날씨', 'widget.place': '장소', 'widget.offline': '위젯은 저장한 때의 모습입니다. 인터넷이 연결돼 있으면 다시 그려져 버튼도 움직입니다.', 'widget.drawing': '위젯 그리는 중…',
       'sum.saved': '{n}개 메시지 저장', 'sum.lines': '대사 {n}줄 ({parts})', 'sum.switch': '글리프 전환 {n}회',
       'sum.repair': '복구 {parts}', 'sum.join': '이어쓰기 {n}', 'sum.fences': '코드블록 {n}',
       'sum.inline': '대사·강조 {n}', 'sum.images': '이미지 링크 {n}',
@@ -171,7 +171,7 @@
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
-      'widget.item': 'Item', 'widget.value': 'Value', 'widget.turn': 'Turn', 'widget.when': 'Date & time', 'widget.weather': 'Weather', 'widget.place': 'Place', 'widget.offline': 'Widgets are drawn when you are online.',
+      'widget.item': 'Item', 'widget.value': 'Value', 'widget.turn': 'Turn', 'widget.when': 'Date & time', 'widget.weather': 'Weather', 'widget.place': 'Place', 'widget.offline': 'Widgets show as they were when saved. When you are online they are redrawn and their buttons work.', 'widget.drawing': 'Drawing widgets…',
       'sum.saved': 'Saved {n} messages', 'sum.lines': 'Dialogue: {n} lines ({parts})', 'sum.switch': 'glyph switches: {n}',
       'sum.repair': 'Repaired: {parts}', 'sum.join': 'continuations {n}', 'sum.fences': 'code blocks {n}',
       'sum.inline': 'quotes/emphasis {n}', 'sum.images': 'image links {n}',
@@ -240,7 +240,7 @@
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
-      'widget.item': '項目', 'widget.value': '内容', 'widget.turn': 'ターン', 'widget.when': '日時', 'widget.weather': '天気', 'widget.place': '場所', 'widget.offline': 'ウィジェットはオンラインのときに表示されます。',
+      'widget.item': '項目', 'widget.value': '内容', 'widget.turn': 'ターン', 'widget.when': '日時', 'widget.weather': '天気', 'widget.place': '場所', 'widget.offline': 'ウィジェットは保存したときの姿です。オンラインのときは描き直され、ボタンも動きます。', 'widget.drawing': 'ウィジェットを描いています…',
       'sum.saved': '{n}件のメッセージを保存', 'sum.lines': '台詞 {n}行（{parts}）', 'sum.switch': 'グリフ切替 {n}回',
       'sum.repair': '修復 {parts}', 'sum.join': '続き {n}', 'sum.fences': 'コードブロック {n}',
       'sum.inline': '台詞・強調 {n}', 'sum.images': '画像リンク {n}',
@@ -309,7 +309,7 @@
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
-      'widget.item': '项目', 'widget.value': '内容', 'widget.turn': '回合', 'widget.when': '日期时间', 'widget.weather': '天气', 'widget.place': '地点', 'widget.offline': '联网时才会显示小组件。',
+      'widget.item': '项目', 'widget.value': '内容', 'widget.turn': '回合', 'widget.when': '日期时间', 'widget.weather': '天气', 'widget.place': '地点', 'widget.offline': '小组件显示为保存时的样子。联网时会重新绘制，按钮也能使用。', 'widget.drawing': '正在绘制小组件…',
       'sum.saved': '已保存 {n} 条消息', 'sum.lines': '对白 {n} 行（{parts}）', 'sum.switch': '符号切换 {n} 次',
       'sum.repair': '修复 {parts}', 'sum.join': '续写 {n}', 'sum.fences': '代码块 {n}',
       'sum.inline': '对白/强调 {n}', 'sum.images': '图片链接 {n}',
@@ -1571,7 +1571,9 @@ ${transcript}
     for (const widget of Array.isArray(widgets) ? widgets : []) {
       if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + widget.html + '</div>');
       else if (widget?.kind === 'jsx') {
-        const fallback = widgetPropsTable(widget);
+        // 저장할 때 미리 그린 그림(오프라인에서도 보임) → 없으면 값 표. 온라인이면 iframe 이 그 위에 다시 그린다.
+        const drawn = typeof jsx?.rendered?.get === 'function' ? jsx.rendered.get(widget.tag) : '';
+        const fallback = typeof drawn === 'string' && drawn.trim() ? drawn : widgetPropsTable(widget);
         parts.push(jsx?.frame ? '<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="' + escape(widget.name || 'widget') +
           '" data-tag="' + escape(widget.tag || '') + '" srcdoc="' + escape(jsx.frame(fallback)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
       }
@@ -2064,14 +2066,97 @@ ${transcript}
     }
   });
 })();`;
-  function jsxFrame(fallback) {
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
-<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;color:#e5e5e5;font:13px/1.45 system-ui,sans-serif}
+  const JSX_HEAD = `<meta charset="utf-8"><meta name="color-scheme" content="dark">
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;color:#e5e5e5;font:13px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 .widget-props{border-collapse:collapse}.widget-props caption{text-align:start;font-weight:700;opacity:.7}
-.widget-props th,.widget-props td{padding:2px 8px;border:1px solid #555;text-align:start;vertical-align:top}</style></head>
+.widget-props th,.widget-props td{padding:2px 8px;border:1px solid #555;text-align:start;vertical-align:top}</style>`;
+  const JSX_REACT = `<script src="${JSX_CDN}react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="${JSX_CDN}react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>`;
+  // 위젯 코드가 기대하는 전역: React 훅, 채팅 보내기(저장본에선 아무 일도 안 함), 직전 메시지
+  const JSX_GLOBALS = `for (const name of ['useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'useReducer', 'useContext',
+    'useLayoutEffect', 'useId', 'useTransition', 'useDeferredValue', 'useSyncExternalStore']) {
+    if (typeof React[name] === 'function') self[name] = React[name];
+  }
+  self.sendToChat = self.sendToReroll = () => {};
+  self.getPrevUserMessage = self.getPrevCharMessage = () => '';`;
+  // 저장할 때 한 번: 숨은 sandbox iframe 에서 위젯을 모두 그려 HTML 로 돌려받는다(스크립트는 저장본에 남기지 않는다).
+  const JSX_RENDER_PAGE = `<!doctype html><html><head>${JSX_HEAD}</head><body>
+${JSX_REACT}
+${JSX_PAGE_LIBS}
+<script>(() => {
+  const compile = code => Babel.transform(code, { presets: ['react'], sourceType: 'script' }).code;
+  addEventListener('message', async event => {
+    const data = event.data;
+    if (event.source !== parent || !data || data.type !== 'cs-render' || !Array.isArray(data.tags)) return;
+    let out = [];
+    try {
+      ${JSX_GLOBALS}
+      (0, eval)(compile(String(data.lib || '')));
+      const before = new Set(document.head.querySelectorAll('style'));
+      const boxes = data.tags.map(tag => {
+        const box = document.createElement('div');
+        document.body.append(box);
+        try {
+          const element = (0, eval)(compile('(' + tag + ')'));
+          const root = ReactDOM.createRoot(box);
+          ReactDOM.flushSync(() => root.render(element));
+        } catch { box.dataset.failed = '1'; }
+        return box;
+      });
+      await new Promise(done => setTimeout(done, 400));   // 처음 한 번 도는 효과(시계 · 애니메이션 시작값)까지
+      const added = [...document.head.querySelectorAll('style')].filter(style => !before.has(style)).map(style => style.outerHTML).join('');
+      out = boxes.map(box => box.dataset.failed || !box.innerHTML.trim() ? '' : added + box.innerHTML);
+    } catch {}
+    parent.postMessage({ type: 'cs-rendered', html: out }, '*');
+  });
+  let tries = 0;
+  const ready = () => {
+    if (typeof ReactDOM !== 'undefined' && typeof Babel !== 'undefined') parent.postMessage({ type: 'cs-render-ready' }, '*');
+    else if (tries++ < 200) setTimeout(ready, 100);
+  };
+  ready();
+})();<\/script></body></html>`;
+  // tags → Map(tag → 안전하게 거른 HTML). 실패 · 시간 초과면 빈 Map(값 표로 대신한다).
+  function teapotPrerender(components, tags, timeout = 30000) {
+    const unique = [...new Set(tags.filter(tag => typeof tag === 'string' && tag))];
+    if (!components?.length || !unique.length || !document.body) return Promise.resolve(new Map());
+    return new Promise(resolve => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.tabIndex = -1;
+      frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:720px;height:600px;border:0;opacity:0;pointer-events:none';
+      let finished = false, sent = false;
+      const finish = list => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        window.removeEventListener('message', onMessage);
+        frame.remove();
+        const drawn = new Map();
+        (Array.isArray(list) ? list : []).forEach((html, i) => {
+          const safe = i < unique.length && typeof html === 'string' ? safeWidgetHtml(html) : '';
+          if (safe.trim()) drawn.set(unique[i], safe);
+        });
+        resolve(drawn);
+      };
+      const onMessage = event => {
+        if (event.source !== frame.contentWindow || !event.data || typeof event.data !== 'object') return;
+        if (event.data.type === 'cs-render-ready' && !sent) {
+          sent = true;
+          frame.contentWindow.postMessage({ type: 'cs-render', lib: components.map(c => c.code).join('\n;\n'), tags: unique }, '*');
+        } else if (event.data.type === 'cs-rendered') finish(event.data.html);
+      };
+      const timer = setTimeout(() => finish([]), timeout);
+      window.addEventListener('message', onMessage);
+      frame.srcdoc = JSX_RENDER_PAGE;
+      document.body.append(frame);
+    });
+  }
+  function jsxFrame(fallback) {
+    return `<!doctype html><html><head>${JSX_HEAD}</head>
 <body><div id="root">${fallback}</div>
-<script src="${JSX_CDN}react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
-<script src="${JSX_CDN}react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+${JSX_REACT}
 <script>(() => {
   const root = document.getElementById('root'), fallback = root.innerHTML;
   const height = () => parent.postMessage({ type: 'cs-widget-height', height: Math.ceil(document.body.scrollHeight) }, '*');
@@ -2083,12 +2168,7 @@ ${transcript}
     if (done || event.source !== parent || !data || data.type !== 'cs-widget-code' || typeof ReactDOM === 'undefined') return;
     done = true;
     try {
-      for (const name of ['useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'useReducer', 'useContext',
-        'useLayoutEffect', 'useId', 'useTransition', 'useDeferredValue', 'useSyncExternalStore']) {
-        if (typeof React[name] === 'function') self[name] = React[name];
-      }
-      self.sendToChat = self.sendToReroll = () => {};
-      self.getPrevUserMessage = self.getPrevCharMessage = () => '';
+      ${JSX_GLOBALS}
       (0, eval)(data.lib);
       const element = (0, eval)(data.tag);
       class Guard extends React.Component {
@@ -2285,7 +2365,7 @@ ${transcript}
       || document.title.trim() || t('title.fallback');
   }
 
-  function download(rows, format, range, matchHUD, repair, characterName) {
+  async function download(rows, format, range, matchHUD, repair, characterName) {
     const title = exportTitle();
     const name = title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -2294,6 +2374,10 @@ ${transcript}
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
     const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', widgets: !widgetsOff(),
       jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
+    if (format === 'html' && opts.jsx && opts.widgets) {
+      const tags = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx').map(w => w.tag));
+      if (tags.length) { message(t('widget.drawing')); opts.jsx.rendered = await teapotPrerender(components, tags); }
+    }
     const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang, opts)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
     a.href = url;
@@ -2438,7 +2522,7 @@ ${transcript}
       const short = row => label(row, lang).replace(' · ', '');
       const fromLabel = action === 'all' ? t(endSelection ? 'file.fromStart' : 'file.all') : t('file.from', { label: short(named || selectedRows[0]) });
       const range = endSelection ? fromLabel + '-' + t('file.to', { label: short(selectedRows.at(-1)) }) : fromLabel;
-      const stats = download(rows, format, range, matchHUD, repair, characterName);
+      const stats = await download(rows, format, range, matchHUD, repair, characterName);
       message(summary(rows.length, format, stats, lang));
     } catch (e) { if (generation === version && roomId() === id) message(e.message); }
     finally { if (generation === version) { busy = false; update(); } }
