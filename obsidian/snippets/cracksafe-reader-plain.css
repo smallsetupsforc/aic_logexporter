@@ -318,7 +318,7 @@ settings:
    cssclasses 에 cs-site-teapot / cs-site-caveduck / cs-site-rofan 을 단다.
    AI 본문: 문단 = 대사색, 문단 안의 em(*…*) = 지문색. 유저 카드: 문단 = 유저 대사색, em = 유저 지문색.
    어두운 테마에서는 사이트 화면에서 잰 색을 쓴다. 밝은 테마에서는 사이트 색이 바탕에 묻히므로
-   대사 = 본문색, 지문 = 지문색(--cs-desc-text)으로만 가른다. */
+   같은 색 계열을 진하게 쓴다(HTML 저장본과 같은 값). 아래 기본값은 테마 구분이 없을 때의 대비책. */
 .cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) {
   --cs-site-dialogue: var(--text-normal);
   --cs-site-narration: var(--cs-desc-text);
@@ -345,6 +345,28 @@ settings:
   --cs-site-narration: #d1d5db;
   --cs-site-user: #efa8ed;
   --cs-site-user-narration: #d1d5db;
+}
+
+/* 밝은 테마: 같은 색 계열을 진하게(HTML 저장본과 같은 값) */
+.theme-light .cracksafe-reader.cs-site-teapot {
+  --cs-site-dialogue: #7a6400;
+  --cs-site-narration: #52525b;
+  --cs-site-user: #7a6400;
+  --cs-site-user-narration: #52525b;
+}
+
+.theme-light .cracksafe-reader.cs-site-caveduck {
+  --cs-site-dialogue: #a16207;
+  --cs-site-narration: #4b5563;
+  --cs-site-user: #a21caf;
+  --cs-site-user-narration: #4b5563;
+}
+
+.theme-light .cracksafe-reader.cs-site-rofan {
+  --cs-site-dialogue: #292728;
+  --cs-site-narration: #b45309;
+  --cs-site-user: #4f46e5;
+  --cs-site-user-narration: #737373;
 }
 
 .theme-dark .cracksafe-reader.cs-site-rofan {

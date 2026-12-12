@@ -798,6 +798,8 @@
     const switchTurns = switches.map(s => s.turn).filter(Number.isInteger);
     const front = ['---', 'cssclasses:', '  - cracksafe-reader', ...(keepStars ? ['  - cs-site-' + opts.site] : []), 'reader_format: plain-v1',
       'exporter: ' + EXPORTER, 'source_messages: ' + sourceMessages];
+    const live = keepStars ? siteColors(opts.site, opts.colors)?.live : null;
+    if (live) front.push('site_colors: "' + COLOR_KEYS.filter(key => live[key]).map(key => key + ' ' + live[key]).join(', ') + '"');
     if (sourceMessages > rows.length) front.push('source_joined_fragments: ' + (sourceMessages - rows.length));
     if (firstTurn !== null) front.push('source_start_hud_turn: ' + firstTurn, 'source_end_hud_turn: ' + lastTurn);
     front.push('dialogue_glyph_fullwidth: ' + total.fullwidth, 'dialogue_glyph_ascii: ' + total.ascii,
@@ -816,7 +818,8 @@
     return [front.join('\n'), '# ' + title.replace(/[\r\n]+/g, ' '), ...blocks].join('\n\n') + '\n';
   }
 
-  const htmlInlineToken = /(?<code>`+)(?<literal>[^`\n]+)\k<code>(?!`)|(?<imageTag><img\b[^>\n]*>)|(?<linked>!?)\[(?<caption>[^\]\n]*)\]\((?<target><[^>\n]+>|[^\s<>()]+(?:\([^()\n]*\)[^\s<>()]*)*)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)|(?<strong>\*\*|__)(?<strongText>.+?)\k<strong>|~~(?<strike>[^~\n]+)~~|==(?<mark>[^=\n]+)==|(?<em>\*|_)(?!\s)(?<emText>[^*_\n]+?)\k<em>/gi;
+  // 지문 *…* 안의 **굵게** 도 받는다(닫는 * 가 ** 의 첫 글자면 안 된다).
+  const htmlInlineToken = /(?<code>`+)(?<literal>[^`\n]+)\k<code>(?!`)|(?<imageTag><img\b[^>\n]*>)|(?<linked>!?)\[(?<caption>[^\]\n]*)\]\((?<target><[^>\n]+>|[^\s<>()]+(?:\([^()\n]*\)[^\s<>()]*)*)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)|(?<strong>\*\*|__)(?<strongText>.+?)\k<strong>|~~(?<strike>[^~\n]+)~~|==(?<mark>[^=\n]+)==|(?<em>\*|_)(?![\s*_])(?<emText>(?:\*\*[^*\n]+?\*\*|[^*_\n])+?)\k<em>(?![*_])/gi;
 
   function htmlAttribute(tag, name) {
     const match = new RegExp('\\s' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'=<>`]+))', 'i').exec(tag);
@@ -953,15 +956,18 @@
   }
 
   // 사이트 글씨 색. 어두운 화면에서는 사이트 색 그대로, 밝은 화면에서는 지문만 흐리게 한다(사이트 색은 어두운 바탕용이다).
-  function siteColorCss(site) {
-    const c = siteColors(site);
+  function siteColorCss(site, live) {
+    const c = siteColors(site, live);
     if (!c) return '';
     const slant = c.italic ? 'italic' : 'normal';
+    // 어두운 화면 = 사이트에서 잰 색. 밝은 화면 = 같은 색 계열을 진하게(밝은 바탕에서도 대사 · 지문이 갈려 보이게).
+    const palette = p => `.assistant .msg-content{color:${p.dialogue}}.assistant .msg-content em{color:${p.narration}}` +
+      `.user .msg-content{color:${p.user}}.user .msg-content em{color:${p.userNarration}}`;
     return `
     .msg-content em{font-style:${slant}}
-    @media(prefers-color-scheme:light){.msg-content em{color:var(--muted)}}
-    @media(prefers-color-scheme:dark){.assistant .msg-content{color:${c.dialogue}}.assistant .msg-content em{color:${c.narration}}
-      .user .msg-content{color:${c.user}}.user .msg-content em{color:${c.userNarration}}}`;
+    @media(prefers-color-scheme:light){${palette(c.light || c)}}
+    @media(prefers-color-scheme:dark){${palette(c)}}
+    .widget-inline{margin-block:.65em;font-family:system-ui,sans-serif;line-height:1.5}`;
   }
   const WIDGET_CSS = `
     .widgets{display:grid;gap:.6rem;margin-block:.9rem .2rem}
@@ -987,11 +993,15 @@
       const user = row.role === '유저';
       const name = user ? userName : (row.hudLabel || (Number.isSafeInteger(row.turn) ? '#' + row.turn : ''));
       const heading = name ? '<h2 class="speaker">' + escape(name) + '</h2>' : '';
-      const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx) : '';
+      const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx, userName) : '';
+      const inline = siteColors(opts.site) ? inlineHtmlParts(row.body) : [{ text: row.body }];
+      if (showWidgets && inline.some(part => part.html)) usesWidgets = true;
+      const content = inline.map(part => part.html === undefined ? transcriptBlocks(part.text, matchHUD, 0, !user)
+        : showWidgets ? '<div class="widget widget-inline">' + inlineHtmlMarkup(part.html).replace(/\{\{\s*user\s*\}\}/gi, escape(userName)) + '</div>' : '').join('\n');
       if (widgets) usesWidgets = true;
       if (widgets.includes('class="widget-jsx"')) usesJsx = true;
       return '<article class="msg-wrapper ' + (user ? 'user' : 'assistant') + '"><div class="msg-bubble">' + heading +
-        '<div class="msg-content">' + transcriptBlocks(row.body, matchHUD, 0, !user) + '</div>' + widgets + '</div></article>';
+        '<div class="msg-content">' + content + '</div>' + widgets + '</div></article>';
     }).join('\n');
     const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
     const scripts = usesJsx ? `
@@ -1046,7 +1056,7 @@
     body:has(#view-chat:checked) .user .msg-bubble{border-end-end-radius:.3rem}
     body:has(#view-chat:checked) .assistant .msg-content{font:inherit}
     @media(max-width:30em){body:has(#view-chat:checked) .msg-wrapper .msg-bubble{max-inline-size:94%}}
-    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site)}${usesWidgets ? WIDGET_CSS : ''}
+    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site, opts.colors)}${usesWidgets ? WIDGET_CSS : ''}
   </style>
 </head>
 <body>
@@ -1146,6 +1156,7 @@ ${transcript}
 
   // opts: { site, widgets, jsx } — readerMarkdown · readerHtml 참고. TXT 는 위젯 · 색을 쓰지 않는다.
   function serialize(rows, format, title, matchHUD, stats, repair, characterName, lang = 'ko', opts = {}) {
+    if (format !== 'html' && siteColors(opts?.site)) rows = rows.map(row => hasInlineHtml(row.body) ? { ...row, body: stripInlineHtml(row.body) } : row);
     if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair, { ...opts, lang });
     if (format === 'html') return readerHtml(rows, title, matchHUD, characterName, lang, opts);
     return readerText(rows, matchHUD, repair, characterName, lang);
@@ -1423,11 +1434,37 @@ ${transcript}
   // HTML 에는 위젯을 화면처럼 그린다. '위젯 빼기'를 켜면 둘 다 넣지 않는다.
   // 글씨 색은 세 화면(어두운 테마)에서 잰 값이다. 세 곳 모두 원문의 *별표* = 지문, 나머지 = 대사.
   const SITE_COLORS = {
-    teapot: { dialogue: '#d4d4af', narration: '#ffffffcc', user: '#d4d4af', userNarration: '#ffffffcc', italic: false },
-    caveduck: { dialogue: '#fdc700', narration: '#d1d5db', user: '#efa8ed', userNarration: '#d1d5db', italic: true },
-    rofan: { dialogue: '#ffffff', narration: '#ffc200', user: '#818cf8', userNarration: '#a3a3a3', italic: true }
+    teapot: { dialogue: '#d4d4af', narration: '#ffffffcc', user: '#d4d4af', userNarration: '#ffffffcc', italic: false,
+      light: { dialogue: '#7a6400', narration: '#52525b', user: '#7a6400', userNarration: '#52525b' } },
+    caveduck: { dialogue: '#fdc700', narration: '#d1d5db', user: '#efa8ed', userNarration: '#d1d5db', italic: true,
+      light: { dialogue: '#a16207', narration: '#4b5563', user: '#a21caf', userNarration: '#4b5563' } },
+    rofan: { dialogue: '#ffffff', narration: '#ffc200', user: '#818cf8', userNarration: '#a3a3a3', italic: true,
+      light: { dialogue: '#292728', narration: '#b45309', user: '#4f46e5', userNarration: '#737373' } }
   };
-  const siteColors = site => Object.hasOwn(SITE_COLORS, site) ? SITE_COLORS[site] : null;
+  // 화면에서 읽은 그 사람의 색(#rrggbb 또는 #rrggbbaa)이 있으면 그것, 없는 칸은 위의 기본값.
+  // 밝은 화면 색은 읽은 색을 같은 색 계열로 진하게 만든다(읽은 칸이 없으면 기본 밝은 색).
+  const COLOR_KEYS = ['dialogue', 'narration', 'user', 'userNarration'];
+  const HEX_COLOR = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i;
+  function shadeColor(hex, most = 0.34) {
+    if (!HEX_COLOR.test(hex)) return '';
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (max !== min) h = max === r ? ((g - b) / (max - min)) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4;
+    const L = Math.min(l, most), C = (1 - Math.abs(2 * L - 1)) * s, X = C * (1 - Math.abs(((h % 6) + 6) % 6 % 2 - 1)), m = L - C / 2;
+    const [R, G, B] = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][Math.floor(((h % 6) + 6) % 6)];
+    return '#' + [R, G, B].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+  }
+  function siteColors(site, live) {
+    if (!Object.hasOwn(SITE_COLORS, site)) return null;
+    const base = SITE_COLORS[site], read = {};
+    for (const key of COLOR_KEYS) if (typeof live?.[key] === 'string' && HEX_COLOR.test(live[key])) read[key] = live[key].toLowerCase();
+    if (!Object.keys(read).length) return base;
+    const light = { ...base.light };
+    for (const key of Object.keys(read)) light[key] = shadeColor(read[key]);
+    return { ...base, ...read, light, live: read };
+  }
 
   // 위젯 값 이름 → 네 칸. 이름은 위젯마다 달라서 같은 뜻을 묶는다(대소문자 · 공백 · _ · - 무시).
   // 장소 쪽 영어 이름은 loca 로 시작하는 낱말 하나로 받는다.
@@ -1506,7 +1543,7 @@ ${transcript}
           if (typeof value === 'string' || typeof value === 'number') return escape(String(value)).replace(/\r?\n/g, '<br>');
         }
       }
-      return '';
+      return /^user$/i.test(name) ? '{{user}}' : '';   // 유저 이름은 저장할 때 HTML 에서 채운다
     };
     return String(template ?? '').replace(/\{\{\s*([^{}\r\n]+?)\s*\}\}/g, (all, name) => pick(name));
   }
@@ -1566,10 +1603,10 @@ ${transcript}
       '<tr><th>' + escape(key) + '</th><td>' + escape(String(value)).replace(/\\n|\r?\n/g, '<br>') + '</td></tr>');
     return '<table class="widget-props"><caption>' + escape(widget.name || '') + '</caption>' + rows.join('') + '</table>';
   }
-  function widgetsHtml(widgets, jsx) {
+  function widgetsHtml(widgets, jsx, userName = '') {
     const parts = [];
     for (const widget of Array.isArray(widgets) ? widgets : []) {
-      if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + widget.html + '</div>');
+      if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + widget.html.replace(/\{\{user\}\}/gi, escape(userName)) + '</div>');
       else if (widget?.kind === 'jsx') {
         // 저장할 때 미리 그린 그림(오프라인에서도 보임) → 없으면 값 표. 온라인이면 iframe 이 그 위에 다시 그린다.
         const drawn = typeof jsx?.rendered?.get === 'function' ? jsx.rendered.get(widget.tag) : '';
@@ -1580,6 +1617,41 @@ ${transcript}
     }
     return parts.length ? '<div class="widgets">' + parts.join('\n') + '</div>' : '';
   }
+  // 본문 속 HTML 덩어리: 티팟 · 케이브덕 · 로판AI 화면은 답에 쓴 HTML(상태 카드 같은 것)을 그대로 그린다.
+  // 줄 머리가 블록 태그로 시작하면 그 태그가 닫힐 때까지 한 덩어리. 끝내 안 닫히면 그 단락(빈 줄 앞)까지만.
+  const INLINE_HTML_START = /^[ \t]*<(div|details|section|aside|article|header|footer|table|center|figure|nav|main)\b[^>]*>/i;
+  function inlineHtmlParts(body) {
+    const lines = String(body ?? '').split('\n'), parts = [];
+    let text = [];
+    const flush = () => { if (text.length) parts.push({ text: text.join('\n') }); text = []; };
+    for (let i = 0; i < lines.length; i++) {
+      const start = lines[i].match(INLINE_HTML_START);
+      if (!start) { text.push(lines[i]); continue; }
+      const name = start[1].toLowerCase();
+      const count = (line, re) => (line.match(re) || []).length;
+      let depth = 0, end = -1, para = -1;
+      for (let j = i; j < lines.length; j++) {
+        if (para < 0 && j > i && !lines[j].trim()) para = j - 1;
+        depth += count(lines[j], new RegExp('<' + name + '\\b', 'gi')) - count(lines[j], new RegExp('</' + name + '\\s*>', 'gi'));
+        if (depth <= 0) { end = j; break; }
+      }
+      if (end < 0) end = para >= 0 ? para : lines.length - 1;
+      flush();
+      parts.push({ html: lines.slice(i, end + 1).join('\n') });
+      i = end;
+    }
+    flush();
+    return parts;
+  }
+  const hasInlineHtml = body => inlineHtmlParts(body).some(part => part.html);
+  // MD · TXT: 덩어리를 빼고 앞뒤 단락만 남긴다(위젯 전체 모습은 HTML 에서만).
+  function stripInlineHtml(body) {
+    if (!hasInlineHtml(body)) return body;
+    return inlineHtmlParts(body).filter(part => part.text !== undefined).map(part => part.text.replace(/^\n+|\n+$/g, ''))
+      .filter(Boolean).join('\n\n');
+  }
+  // HTML: 줄바꿈은 <br>(사이트가 그리는 것과 같다), 거른 뒤 <style> 은 문서 전체에 번지므로 뺀다.
+  const inlineHtmlMarkup = html => safeWidgetHtml(String(html).replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
   // @@TEXT_END
 
   // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
@@ -2050,7 +2122,7 @@ ${transcript}
   const JSX_PAGE_SCRIPT = `(() => {
   let lib = null;
   const source = () => { try { return JSON.parse(document.getElementById('cs-jsx').textContent); } catch { return []; } };
-  const compile = code => Babel.transform(code, { presets: ['react'], sourceType: 'script' }).code;
+  const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
   const frameOf = win => [...document.querySelectorAll('iframe.widget-jsx')].find(f => f.contentWindow === win);
   addEventListener('message', event => {
     const data = event.data, frame = frameOf(event.source);
@@ -2084,7 +2156,7 @@ ${transcript}
 ${JSX_REACT}
 ${JSX_PAGE_LIBS}
 <script>(() => {
-  const compile = code => Babel.transform(code, { presets: ['react'], sourceType: 'script' }).code;
+  const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
   addEventListener('message', async event => {
     const data = event.data;
     if (event.source !== parent || !data || data.type !== 'cs-render' || !Array.isArray(data.tags)) return;
@@ -2187,6 +2259,68 @@ ${JSX_REACT}
   };
   ready();
 })();<\/script></body></html>`;
+  }
+
+  // 저장할 때 화면 말풍선에서 지금 쓰는 대사 · 지문 색을 읽는다(사람마다 설정이 다르다). 못 읽은 칸은 빼고 기본값에 맡긴다.
+  function hexColor(value) {
+    if (!value || typeof CSS === 'undefined' || !CSS.supports('color', value)) return '';
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const paint = canvas.getContext('2d', { willReadFrequently: true });
+    if (!paint) return '';
+    paint.fillStyle = value;
+    paint.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+    if (!a) return '';
+    return '#' + [r, g, b, ...(a < 255 ? [a] : [])].map(n => n.toString(16).padStart(2, '0')).join('');
+  }
+  const ownText = el => [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
+  function commonColor(elements, skip = '') {
+    const count = new Map();
+    for (const el of elements) {
+      if (!ownText(el)) continue;
+      const color = getComputedStyle(el).color;
+      if (color && color !== skip) count.set(color, (count.get(color) || 0) + 1);
+    }
+    return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  }
+  const within = (boxes, selector) => boxes.flatMap(box => [...box.querySelectorAll(selector)]);
+  function pageColors() {
+    const read = {};
+    try {
+      if (TEAPOT) {   // 문단 = 대사색, 문단 속 span(별표 지문) = 지문색. 답 속 HTML 카드(테두리 · 배경 style)는 빼고 센다.
+        const card = (el, box) => {
+          for (let node = el; node && node !== box; node = node.parentElement) if (/border|background/i.test(node.getAttribute('style') || '')) return true;
+          return false;
+        };
+        const plain = (boxes, selector) => boxes.flatMap(box => [...box.querySelectorAll(selector)].filter(el => !card(el, box)));
+        const pair = boxes => {
+          const dialogue = commonColor(plain(boxes, 'p'));
+          const narration = commonColor(plain(boxes, 'p span').filter(el => !/\btext-fg-brand\b/.test(el.className)), dialogue);
+          return [dialogue, narration];
+        };
+        [read.dialogue, read.narration] = pair([...document.querySelectorAll('[data-capture-speaker="llm"]')]);
+        [read.user, read.userNarration] = pair([...document.querySelectorAll('[data-capture-speaker="user"]')]);
+      } else if (CAVEDUCK) {   // 캐릭터 · 지문은 CSS 변수, 유저 대사는 그 사람이 고른 색(인라인 style)
+        const root = getComputedStyle(document.documentElement);
+        const used = name => commonColor([...document.querySelectorAll('span[style*="' + name + '"]')]) || root.getPropertyValue(name).trim();
+        read.dialogue = used('--color-char-message');
+        read.narration = read.userNarration = used('--color-desc-message');
+        read.user = commonColor([...document.querySelectorAll('div[id^="chat-message-"] span.hyphens-auto[style^="color: "]')]
+          .filter(el => !/var\(/.test(el.getAttribute('style')))) || root.getPropertyValue('--color-user-message').trim();
+      } else if (ROFAN) {   // 캐릭터 글 = 턴 안 div.mt-1, 유저 글 = 그 밖의 p. i(별표 지문) = 지문색, 나머지 색 span = 대사색
+        const turns = [...document.querySelectorAll('div[data-turn="true"]')];
+        const pair = boxes => {
+          const narration = commonColor(within(boxes, 'i'));
+          return [commonColor(within(boxes, 'span[style*="color"]'), narration), narration];
+        };
+        [read.dialogue, read.narration] = pair(within(turns, 'div.mt-1'));
+        [read.user, read.userNarration] = pair(within(turns, 'p').filter(el => !el.closest('.mt-1')));
+      }
+    } catch {}
+    const colors = {};
+    for (const [key, value] of Object.entries(read)) { const hex = hexColor(value); if (hex) colors[key] = hex; }
+    return colors;
   }
 
   // 케이브덕: 같은 사이트 API라 로그인 쿠키는 브라우저가 붙인다(스크립트는 읽지 않는다).
@@ -2372,7 +2506,7 @@ ${JSX_REACT}
     const mime = { md:'text/markdown', html:'text/html', txt:'text/plain' }[format];
     const stats = {};
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
-    const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', widgets: !widgetsOff(),
+    const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(),
       jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
     if (format === 'html' && opts.jsx && opts.widgets) {
       const tags = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx').map(w => w.tag));
