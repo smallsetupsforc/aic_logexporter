@@ -15,6 +15,8 @@ cssclasses:
   - cracksafe-reader
 ```
 
+티팟 · 케이브덕 · 로판AI에서 저장한 MD에는 `cs-site-teapot` · `cs-site-caveduck` · `cs-site-rofan` 클래스가 함께 붙습니다. 이 스니펫은 어두운 테마에서 그 사이트 화면과 같은 대사 · 지문 색(`*별표*` = 지문)을 쓰고, 밝은 테마에서는 같은 색 계열을 진하게 써서 대사와 지문이 갈려 보이게 합니다(HTML 저장본과 같은 색). 답 끝의 위젯 표(턴 · 일시 · 날씨 · 장소)는 작은 글씨로 보이고, 게시판 같은 위젯의 접힌 칸(`> [!widget]-`)은 펴면 작고 흐린 글씨로 보입니다.
+
 따뜻한 색 스니펫은 Obsidian의 밝은 테마와 어두운 테마를 따라갑니다. 별도로 Style Settings 플러그인을 쓰는 경우, **CrackSafe Reader plain** 항목에서 본문 크기와 행간 등을 조절할 수 있습니다. [Obsidian CSS 스니펫 안내](https://obsidian.md/help/snippets)
 
 ## Image Visibility Toggle 수동 설치

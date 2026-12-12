@@ -313,6 +313,122 @@ settings:
   font-size: 0.9em !important;
 }
 
+/* ── 사이트 색: 티팟 · 케이브덕 · 로판AI ──────────────────────────
+   이 세 사이트는 원문의 *별표* = 지문, 나머지 = 대사다. Reader MD는 별표를 남기고
+   cssclasses 에 cs-site-teapot / cs-site-caveduck / cs-site-rofan 을 단다.
+   AI 본문: 문단 = 대사색, 문단 안의 em(*…*) = 지문색. 유저 카드: 문단 = 유저 대사색, em = 유저 지문색.
+   어두운 테마에서는 사이트 화면에서 잰 색을 쓴다. 밝은 테마에서는 사이트 색이 바탕에 묻히므로
+   같은 색 계열을 진하게 쓴다(HTML 저장본과 같은 값). 아래 기본값은 테마 구분이 없을 때의 대비책. */
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) {
+  --cs-site-dialogue: var(--text-normal);
+  --cs-site-narration: var(--cs-desc-text);
+  --cs-site-user: var(--text-normal);
+  --cs-site-user-narration: var(--cs-desc-text);
+  --cs-site-narration-style: italic;
+  --cs-dialogue-text: var(--cs-site-dialogue);
+  --cs-speaker-text: var(--cs-site-dialogue);
+}
+
+.cracksafe-reader.cs-site-teapot {
+  --cs-site-narration-style: normal;
+}
+
+.theme-dark .cracksafe-reader.cs-site-teapot {
+  --cs-site-dialogue: #d4d4af;
+  --cs-site-narration: #ffffffcc;
+  --cs-site-user: #d4d4af;
+  --cs-site-user-narration: #ffffffcc;
+}
+
+.theme-dark .cracksafe-reader.cs-site-caveduck {
+  --cs-site-dialogue: #fdc700;
+  --cs-site-narration: #d1d5db;
+  --cs-site-user: #efa8ed;
+  --cs-site-user-narration: #d1d5db;
+}
+
+/* 밝은 테마: 같은 색 계열을 진하게(HTML 저장본과 같은 값) */
+.theme-light .cracksafe-reader.cs-site-teapot {
+  --cs-site-dialogue: #7a6400;
+  --cs-site-narration: #52525b;
+  --cs-site-user: #7a6400;
+  --cs-site-user-narration: #52525b;
+}
+
+.theme-light .cracksafe-reader.cs-site-caveduck {
+  --cs-site-dialogue: #a16207;
+  --cs-site-narration: #4b5563;
+  --cs-site-user: #a21caf;
+  --cs-site-user-narration: #4b5563;
+}
+
+.theme-light .cracksafe-reader.cs-site-rofan {
+  --cs-site-dialogue: #292728;
+  --cs-site-narration: #b45309;
+  --cs-site-user: #4f46e5;
+  --cs-site-user-narration: #737373;
+}
+
+.theme-dark .cracksafe-reader.cs-site-rofan {
+  --cs-site-dialogue: #ffffff;
+  --cs-site-narration: #ffc200;
+  --cs-site-user: #818cf8;
+  --cs-site-user-narration: #a3a3a3;
+}
+
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .markdown-preview-sizer > div > p {
+  color: var(--cs-site-dialogue) !important;
+  -webkit-text-fill-color: var(--cs-site-dialogue) !important;
+}
+
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .markdown-preview-sizer > div > p em {
+  color: var(--cs-site-narration) !important;
+  -webkit-text-fill-color: var(--cs-site-narration) !important;
+  font-style: var(--cs-site-narration-style) !important;
+}
+
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .callout:not([data-callout="widget"]) .callout-content p {
+  color: var(--cs-site-user) !important;
+  -webkit-text-fill-color: var(--cs-site-user) !important;
+}
+
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .callout:not([data-callout="widget"]) .callout-content em {
+  color: var(--cs-site-user-narration) !important;
+  -webkit-text-fill-color: var(--cs-site-user-narration) !important;
+  font-style: var(--cs-site-narration-style) !important;
+}
+
+/* 위젯 접힌 칸(> [!widget]- 이름): 저장할 때 그린 위젯(게시판 · 상태창)의 글. 접어 두고, 펴면 작고 흐리게 */
+.cracksafe-reader .callout[data-callout="widget"] {
+  --callout-color: 128, 128, 128;
+  --callout-icon: lucide-layout-dashboard;
+  margin: 2px 0 var(--cs-para-gap) !important;
+  padding: 6px 10px !important;
+  border: 1px solid var(--background-modifier-border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  font-size: 0.85em !important;
+}
+
+.cracksafe-reader .callout[data-callout="widget"] > .callout-title {
+  color: var(--text-muted) !important;
+  font-weight: 600 !important;
+}
+
+.cracksafe-reader .callout[data-callout="widget"] .callout-content p,
+.cracksafe-reader .callout[data-callout="widget"] .callout-content em {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+}
+
+/* 위젯 표(턴 · 일시 · 날씨 · 장소): 본문보다 작게, 턴 끝 정보로 보이게 */
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .markdown-preview-sizer > div > table {
+  width: auto !important;
+  margin: 2px 0 var(--cs-para-gap) !important;
+  color: var(--text-muted) !important;
+  font-size: 0.82em !important;
+}
+
 /* Live Preview: 편집 모드는 문단이 .cm-line 이라 대사/지문 판별이 안 된다.
    == 만 흐려 보이지 않게 둔다. */
 .cracksafe-reader.markdown-source-view.mod-cm6

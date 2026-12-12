@@ -13,7 +13,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, siteColors, shadeColor };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -518,15 +518,107 @@ async function teapot() {
   assert.equal(api.findStart(rows, { turn: true, groupId: 'start-ocFAKE-0' }), 0);
   assert.equal(api.findStart(rows, { turn: true, groupId: 'nope' }), -1);
 
-  // 저장 형식: 화자 줄 · 번역 줄 · 그림 단락, 위젯 없음
+  // 위젯: 본문에서 빠진 태그가 메시지의 widgets 로 붙는다
+  const widget = rows[6].widgets?.[0];
+  assert.equal(widget?.kind, 'jsx');
+  assert.equal(widget.name, 'StatusBar');
+  assert.ok(widget.tag.startsWith('<StatusBar turnNumber="3"') && widget.tag.endsWith('/>'));
+  assert.deepEqual({ ...widget.fields }, { turn: '3', place: '북쪽 등대' });
+  assert.equal(widget.props.moonBrightness, '4', '{숫자} 속성');
+  assert.equal(rows[5].widgets, undefined, '유저 메시지엔 위젯 없음');
+
+  // 저장 형식: 화자 줄 · 번역 줄 · 그림 단락, 위젯은 네 칸 표(MD) · 값 표나 iframe(HTML)
   const pair = rows.slice(5, 7);
   const md = api.readerMarkdown(pair, '등대', null, {}, allRepairs);
   assert.match(md, /^\*\*세라\*\*｜"Late again\."\n\(번역 3\)$/m);
   assert.match(md, /^!\[\]\(https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&token=fake-0000\)\n\n등대의 불이 3번째로 깜박였다\.$/m);
   assert.ok(!/StatusBar|turnNumber/.test(md));
+  assert.match(md, /\(밧줄 잡아\.\)\n\n\| 항목 \| 내용 \|\n\|---\|---\|\n\| 턴 \| 3 \|\n\| 장소 \| 북쪽 등대 \|\n$/, '위젯 표는 값 있는 칸만, AI 메시지 끝에');
+  assert.ok(!/\| 일시|\| 날씨/.test(md));
+  assert.ok(!/\| 항목/.test(api.readerMarkdown(pair, '등대', null, {}, allRepairs, { widgets: false })), '위젯 빼기');
+  // 사이트 색: 지문 별표를 남기고 cssclass 를 단다(크랙 MD 는 그대로)
+  const siteMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'en', { site: 'teapot' });
+  assert.match(siteMd, /^cssclasses:\n {2}- cracksafe-reader\n {2}- cs-site-teapot$/m);
+  assert.match(siteMd, /^\*등대의 불이 3번째로 깜박였다\.\*$/m, '지문 별표 남김');
+  assert.match(siteMd, /^\| Turn \| 3 \|$/m, '표 머리글은 고른 언어');
+  assert.ok(!/cs-site|^\*등대/m.test(md));
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(html, /<p><img src="https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&amp;token=fake-0000"[^>]*><\/p>/);
-  assert.ok(!/StatusBar|<figcaption>/.test(html));
+  assert.ok(!/<figcaption>/.test(html));
+  assert.match(html, /<div class="widget"><table class="widget-props"><caption>StatusBar<\/caption><tr><th>turnNumber<\/th><td>3<\/td><\/tr>/, 'JSX 코드가 없으면 값 표');
+  assert.ok(!/<script|unsafe-eval/.test(html), '스크립트 없음 · CSP 그대로');
+  assert.ok(!/widget/.test(api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { widgets: false })), '위젯 빼기');
+  const jsx = { components: [{ name: 'StatusBar', code: 'function StatusBar(){return <b>x</b>}</script>' }], frame: inner => '<!doctype html><body>' + inner + '</body>', script: '/*page*/', scripts: '<script src="https://unpkg.com/x.js"></script>' };
+  const live = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx });
+  assert.match(live, /<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="StatusBar" data-tag="&lt;StatusBar turnNumber=&quot;3&quot;/);
+  assert.match(live, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;table class=&quot;widget-props&quot;/);
+  assert.match(live, /script-src 'unsafe-inline' 'unsafe-eval' https:\/\/unpkg\.com/);
+  assert.match(live, /<script type="application\/json" id="cs-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
+  assert.match(live, /@media\(prefers-color-scheme:dark\)\{\.assistant \.msg-content\{color:#d4d4af\}/, '사이트 색');
+  assert.match(live, /<p class="widget-note">위젯은 저장한 때의 모습입니다\./);
+  assert.equal(source.split("presets: [['typescript', { isTSX: true, allExtensions: true }], 'react']").length, 3, 'TypeScript 위젯 코드도 컴파일(저장본 · 미리 그리기 둘 다)');
+  assert.match(live, /@media\(prefers-color-scheme:light\)\{\.assistant \.msg-content\{color:#7a6400\}\.assistant \.msg-content em\{color:#52525b\}/, '밝은 화면에서도 사이트 색 계열');
+
+  // 사람마다 고른 색: 화면에서 읽은 색이 있으면 그 색, 밝은 화면은 같은 색 계열을 진하게. 못 읽은 칸 · 이상한 값은 기본값
+  const mine = { dialogue: '#00FF88', narration: '#ffffffcc', user: 'red', userNarration: '' };
+  const merged = api.siteColors('teapot', mine);
+  assert.equal(merged.dialogue, '#00ff88');
+  assert.equal(merged.user, '#d4d4af', '이상한 값은 버리고 기본값');
+  assert.equal(merged.light.dialogue, api.shadeColor('#00ff88'));
+  assert.equal(merged.light.user, '#7a6400');
+  assert.deepEqual({ ...merged.live }, { dialogue: '#00ff88', narration: '#ffffffcc' });
+  assert.equal(api.siteColors('teapot', {}), api.SITE_COLORS.teapot);
+  assert.equal(api.siteColors('crack', mine), null);
+  assert.equal(api.shadeColor('#fdc700'), '#ad8800', '밝은 노랑 → 같은 색 계열의 진한 노랑');
+  assert.equal(api.shadeColor('#ffffff'), '#575757');
+  assert.equal(api.shadeColor('#1a1a1a'), '#1a1a1a', '이미 어두우면 그대로');
+  const mineHtml = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', colors: mine });
+  assert.match(mineHtml, /@media\(prefers-color-scheme:dark\)\{\.assistant \.msg-content\{color:#00ff88\}\.assistant \.msg-content em\{color:#ffffffcc\}\.user \.msg-content\{color:#d4d4af\}/);
+  const mineMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', colors: mine });
+  assert.match(mineMd, /^site_colors: "dialogue #00ff88, narration #ffffffcc"$/m, 'MD 머리에 읽은 색을 남긴다');
+  assert.ok(!/site_colors/.test(md), '읽은 색이 없으면 없음');
+
+  // 지문 안 굵게(*… **굵게** …*): 닫는 * 를 ** 의 첫 글자로 잘못 잡지 않는다
+  const nested = api.serialize([{ role: 'AI', body: '*별명은 **관리청의 재앙.** 검은 장갑.*\n\n*a* 와 *b*' }], 'html', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot' });
+  assert.match(nested, /<p><em>별명은 <strong>관리청의 재앙\.<\/strong> 검은 장갑\.<\/em><\/p>/);
+  assert.match(nested, /<p><em>a<\/em> 와 <em>b<\/em><\/p>/);
+
+  // 답 속 HTML 덩어리(사이트가 그대로 그리는 상태 카드): HTML 은 제자리에 거른 HTML, MD · TXT 는 뺀다
+  const card = '<div style="border:1px solid #7cf;color:#ccd" onclick="x()"><small style="color:#5ee">◈ HQ</small>\n<b>B3 검사실</b>\n에스퍼 · {{user}}<script>alert(1)</script><style>body{display:none}</style></div>';
+  const inlineBody = card + '\n*지문 하나.*\n\n<div>\n안 닫힌 카드\n\n뒤 단락';
+  assert.deepEqual(Array.from(api.inlineHtmlParts(inlineBody), p => p.html !== undefined ? 'html' : 'text'), ['html', 'text', 'html', 'text']);
+  assert.equal(api.inlineHtmlParts(inlineBody)[2].html, '<div>\n안 닫힌 카드', '안 닫히면 그 단락까지만');
+  assert.equal(api.stripInlineHtml(inlineBody), '*지문 하나.*\n\n뒤 단락');
+  assert.equal(api.stripInlineHtml('본문 <div>줄 가운데</div>'), '본문 <div>줄 가운데</div>', '줄 머리가 아니면 그대로');
+  const cardHtml = api.serialize([{ role: 'AI', body: inlineBody }], 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot' });
+  assert.match(cardHtml, /<div class="msg-content"><div class="widget widget-inline"><div style="border:1px solid #7cf;color:#ccd"><small style="color:#5ee">◈ HQ<\/small><br><b>B3 검사실<\/b><br>에스퍼 · 도하<\/div><\/div>\n<p><em>지문 하나\.<\/em><\/p>/);
+  assert.ok(!/onclick|alert|body\{display:none/.test(cardHtml), '스크립트 · 이벤트 · <style> 은 뺀다');
+  assert.ok(!/class="widget widget-inline"|HQ/.test(api.serialize([{ role: 'AI', body: inlineBody }], 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', widgets: false })), '위젯 빼기');
+  const cardMd = api.serialize([{ role: 'AI', body: inlineBody }], 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot' });
+  assert.ok(!/<div|HQ|검사실/.test(cardMd) && /^\*지문 하나\.\*$/m.test(cardMd), cardMd);
+  assert.ok(!/<div|HQ/.test(api.serialize([{ role: 'AI', body: inlineBody }], 'txt', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot' })));
+  assert.match(api.serialize([{ role: 'AI', body: inlineBody }], 'html', '등대', null, {}, allRepairs, '', 'ko'), /&lt;div style=/, '크랙(사이트 없음)은 예전처럼 글자로');
+  // 저장할 때 미리 그린 그림이 있으면 값 표 대신 그것(오프라인에서도 보임). 다른 realm 의 Map 이어도 된다.
+  const drawn = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([[widget.tag, '<div style="color:red">그린 위젯</div>']]) } });
+  assert.match(drawn, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;div style=&quot;color:red&quot;&gt;그린 위젯&lt;\/div&gt;&lt;\/body&gt;"/);
+  assert.ok(!/srcdoc="[^"]*widget-props/.test(drawn), '그림이 있으면 값 표 없음');
+  const missed = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([['<Other />', 'x']]) } });
+  assert.match(missed, /srcdoc="[^"]*widget-props/, '그 태그의 그림이 없으면 값 표');
+  // 지금 꼴 { html, text }: HTML 은 html, MD 는 표에 안 잡히는 위젯(게시판)만 그린 글을 접힌 칸으로
+  const boardTag = '<Board posts="잡담|물 끊김|익명|14:05" />';
+  const boardRows = [{ id: 'b', role: 'AI', body: '*게시판을 열었다.*', widgets: [...api.teapotWidgets(boardTag), widget] }];
+  const boardDrawn = new Map([
+    [boardTag, { html: '<div>게시판 그림</div>', text: '[잡담] 물 끊김 *3*\n익명1 · 14:05\n- 첫 줄 | 둘\n\n\n\n1. 끝' }],
+    [widget.tag, { html: '<div>상태 그림</div>', text: '상태 글' }]
+  ]);
+  const boardMd = api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: boardDrawn } });
+  assert.ok(boardMd.includes('> [!widget]- Board\n> \\[잡담\\] 물 끊김 \\*3\\*\n> 익명1 · 14:05\n> \\- 첫 줄 \\| 둘\n>\n> 1\\. 끝'), boardMd);
+  assert.ok(!/상태 글|\[!widget\]- StatusBar/.test(boardMd), '표를 채운 위젯(상태창)은 접힌 칸 없이 표만');
+  assert.match(boardMd, /^\| 장소 \|/m);
+  assert.ok(!/\[!widget\]/.test(api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', widgets: false, jsx: { ...jsx, rendered: boardDrawn } })), '위젯 빼기면 없음');
+  assert.ok(!/\[!widget\]/.test(api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', jsx })), '그린 글이 없으면 없음');
+  const boardHtml = api.serialize(boardRows, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: boardDrawn } });
+  assert.ok(boardHtml.includes('&lt;div&gt;게시판 그림&lt;/div&gt;') && boardHtml.includes('&lt;div&gt;상태 그림&lt;/div&gt;'), '{ html } 을 iframe 에');
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
   assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);
@@ -556,7 +648,32 @@ async function caveduck() {
   assert.equal(page.nextCursor, '9002', '다음 커서 = 이 페이지에서 가장 오래된 대화');
   const ai = page.messages[0].content;
   assert.ok(ai.startsWith('![미소](https://cdn.example/expr/sera-smile.webp)\n\n*세라가 고개를 끄덕였다.*'), '표정 그림(standard)이 맨 앞 단락');
-  assert.ok(ai.endsWith('"알았어요."') && !/날씨|퀘스트|status|player/.test(ai), '상태창 · 플레이어 위젯은 일단 저장하지 않는다: ' + ai);
+  assert.ok(ai.endsWith('"알았어요."') && !/날씨|퀘스트|status|player/.test(ai), '상태창 · 플레이어 위젯은 본문에 넣지 않는다: ' + ai);
+  // 위젯은 메시지에 따로 붙는다. 템플릿이 없으면 값만(state)
+  assert.deepEqual(Array.from(page.messages[0].widgets, w => w.kind + ':' + w.name), ['state:creator']);
+  assert.deepEqual({ ...page.messages[0].widgets[0].fields }, { weather: '🌫️안개', place: '북쪽 등대' });
+  assert.equal(page.messages[1].widgets, undefined, '유저 메시지엔 위젯 없음');
+  // 템플릿이 있으면 값을 넣은 HTML. 값은 글자로만, txt_ 글도 채운다, 위험한 태그 · 속성은 뺀다
+  const filled = api.caveduckWidgets({
+    creator_widget_template: '<div onclick="x()" style="color:#fff"><b>{{txt_head}}</b> {{위치}} <i>{{상황요약}}</i>{{없는칸}}<script>alert(1)</script><a href="javascript:alert(1)">x</a></span></div><section>',
+    creator_widget_value: { 위치: '<북쪽> 등대', 상황요약: '하나\n둘', 턴수: '7', 날짜: '2041.11.02', 시간: '12:00' },
+    creator_widget_labels: { txt_head: 'MONITOR' },
+    player_widget_template: '<p>{{퀘스트상태}}</p>', player_widget_template_value: { 퀘스트상태: '진행 중' },
+    environment_state: { time: '2041-11-02 12:00 PM', place: '등대', weather: '비' } });
+  assert.deepEqual(Array.from(filled, w => w.kind + ':' + w.name), ['html:creator', 'html:player', 'state:environment']);
+  assert.equal(filled[0].html, '<div style="color:#fff"><b>MONITOR</b> &lt;북쪽&gt; 등대 <i>하나<br>둘</i><a>x</a></div><section></section>');
+  assert.deepEqual({ ...filled[0].fields }, { turn: '7', when: '2041.11.02 12:00', place: '<북쪽> 등대' });
+  assert.equal(filled[1].html, '<p>진행 중</p>');
+  const named = api.caveduckWidgets({ creator_widget_template: '<b>{{user}} · {{ char }}</b>', creator_widget_value: { 위치: '등대' } });
+  assert.equal(named[0].html, '<b>{{user}} · </b>', '유저 이름은 HTML 저장 때 채운다');
+  assert.match(api.serialize([{ role: 'AI', body: '"응."', widgets: named }], 'html', '등대', null, {}, allRepairs, '도<하>', 'ko', { site: 'caveduck' }), /<b>도&lt;하&gt; · <\/b>/);
+  assert.equal(api.safeWidgetHtml('<details open><summary>a</summary><iframe src="x"></iframe><img src=x onerror=alert(1)></details></div></div>'),
+    '<details open><summary>a</summary><img src=x></details>', '짝 없는 닫는 태그는 버린다');
+  assert.equal(api.widgetTable(filled, 'ko'), '| 항목 | 내용 |\n|---|---|\n| 턴 | 7 |\n| 일시 | 2041.11.02 12:00 |\n| 날씨 | 비 |\n| 장소 | <북쪽> 등대 |', '칸마다 먼저 나온 값, 빈 칸은 다음 위젯 값');
+  assert.equal(api.widgetTable([{ fields: { place: 'a|b' } }]), '| 항목 | 내용 |\n|---|---|\n| 장소 | a\\|b |');
+  assert.equal(api.widgetTable([]), '');
+  assert.deepEqual({ ...api.widgetFields({ TurnNumber: 12, currentDate: '2097.06.12', dayOfWeek: 'WED', currentTime: '02:17', Location: '-', place: '항구', 기타: 'x' }) },
+    { turn: '12', when: '2097.06.12 WED 02:17', place: '항구' }, '이름 묶기 · 빈 값(-) 건너뜀');
   assert.ok(page.messages[2].content.startsWith('Wind.'), '고른 언어 글이 비면 다른 언어 글');
   const last = api.caveduckRows(older);
   assert.equal(last.nextCursor, null);
@@ -574,10 +691,20 @@ async function caveduck() {
 
   // 저장 형식
   const pair = rows.slice(4);
-  assert.match(api.readerMarkdown(pair, '등대', null, {}, allRepairs), /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
-  const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
+  const md = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'caveduck' });
+  assert.match(md, /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
+  assert.match(md, /^ {2}- cs-site-caveduck$/m);
+  assert.match(md, /^\*세라가 고개를 끄덕였다\.\*$/m, '지문 별표 남김');
+  assert.match(md, /"알았어요\."\n\n\| 항목 \| 내용 \|\n\|---\|---\|\n\| 날씨 \| 🌫️안개 \|\n\| 장소 \| 북쪽 등대 \|\n$/);
+  const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'caveduck' });
   assert.match(html, /<img src="https:\/\/cdn\.example\/expr\/sera-smile\.webp" alt="미소"/);
-  assert.ok(!/<figcaption>/.test(html));
+  assert.ok(!/<figcaption>|class="widget/.test(html), '템플릿 없는 위젯은 HTML 에 그리지 않는다');
+  assert.match(html, /\.assistant \.msg-content\{color:#fdc700\}\.assistant \.msg-content em\{color:#d1d5db\}/);
+  assert.match(html, /\.msg-content em\{font-style:italic\}/);
+  const drawn = api.serialize([{ role: 'AI', body: '"응."', widgets: filled }], 'html', '등대', null, {}, allRepairs, '', 'ko', { site: 'caveduck' });
+  assert.match(drawn, /<div class="widgets"><div class="widget"><div style="color:#fff"><b>MONITOR<\/b>/);
+  assert.match(drawn, /@keyframes flash/);
+  assert.match(drawn, /default-src 'none'; style-src 'unsafe-inline'; img-src https: http:;/, 'HTML 위젯만 있으면 CSP 는 그대로');
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^도하｜"불 켜 줘\."$/m);
   assert.ok(!/날씨|퀘스트|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
