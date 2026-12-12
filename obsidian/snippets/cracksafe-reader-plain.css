@@ -387,15 +387,38 @@ settings:
   font-style: var(--cs-site-narration-style) !important;
 }
 
-.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .callout .callout-content p {
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .callout:not([data-callout="widget"]) .callout-content p {
   color: var(--cs-site-user) !important;
   -webkit-text-fill-color: var(--cs-site-user) !important;
 }
 
-.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .callout .callout-content em {
+.cracksafe-reader:is(.cs-site-teapot, .cs-site-caveduck, .cs-site-rofan) .callout:not([data-callout="widget"]) .callout-content em {
   color: var(--cs-site-user-narration) !important;
   -webkit-text-fill-color: var(--cs-site-user-narration) !important;
   font-style: var(--cs-site-narration-style) !important;
+}
+
+/* 위젯 접힌 칸(> [!widget]- 이름): 저장할 때 그린 위젯(게시판 · 상태창)의 글. 접어 두고, 펴면 작고 흐리게 */
+.cracksafe-reader .callout[data-callout="widget"] {
+  --callout-color: 128, 128, 128;
+  --callout-icon: lucide-layout-dashboard;
+  margin: 2px 0 var(--cs-para-gap) !important;
+  padding: 6px 10px !important;
+  border: 1px solid var(--background-modifier-border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  font-size: 0.85em !important;
+}
+
+.cracksafe-reader .callout[data-callout="widget"] > .callout-title {
+  color: var(--text-muted) !important;
+  font-weight: 600 !important;
+}
+
+.cracksafe-reader .callout[data-callout="widget"] .callout-content p,
+.cracksafe-reader .callout[data-callout="widget"] .callout-content em {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
 }
 
 /* 위젯 표(턴 · 일시 · 날씨 · 장소): 본문보다 작게, 턴 끝 정보로 보이게 */

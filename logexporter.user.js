@@ -792,6 +792,7 @@
       if (rendered) blocks.push(rendered);
       const table = opts.widgets === false ? '' : widgetTable(row.widgets, opts.lang);
       if (table) blocks.push(table);
+      if (opts.widgets !== false) for (const callout of widgetCallouts(row.widgets, opts.jsx?.rendered)) blocks.push(callout);
     }
 
     const switches = seq.slice(1).filter((s, i) => s.kind !== seq[i].kind);
@@ -1609,13 +1610,34 @@ ${transcript}
       if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + widget.html.replace(/\{\{user\}\}/gi, escape(userName)) + '</div>');
       else if (widget?.kind === 'jsx') {
         // 저장할 때 미리 그린 그림(오프라인에서도 보임) → 없으면 값 표. 온라인이면 iframe 이 그 위에 다시 그린다.
-        const drawn = typeof jsx?.rendered?.get === 'function' ? jsx.rendered.get(widget.tag) : '';
-        const fallback = typeof drawn === 'string' && drawn.trim() ? drawn : widgetPropsTable(widget);
+        const drawn = drawnOf(jsx?.rendered, widget.tag).html;
+        const fallback = drawn.trim() ? drawn : widgetPropsTable(widget);
         parts.push(jsx?.frame ? '<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="' + escape(widget.name || 'widget') +
           '" data-tag="' + escape(widget.tag || '') + '" srcdoc="' + escape(jsx.frame(fallback)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
       }
     }
     return parts.length ? '<div class="widgets">' + parts.join('\n') + '</div>' : '';
+  }
+  // 저장할 때 미리 그린 결과: 예전 꼴(HTML 글자열) 또는 { html, text }
+  const drawnOf = (rendered, tag) => {
+    const drawn = typeof rendered?.get === 'function' ? rendered.get(tag) : null;
+    return typeof drawn === 'string' ? { html: drawn, text: '' } : { html: drawn?.html || '', text: drawn?.text || '' };
+  };
+  // MD: 미리 그린 JSX 위젯의 글을 접힌 칸(> [!widget]- 이름)으로. 마크다운 기호는 글자로 막고, 너무 길면 자른다.
+  // 턴 · 일시 · 날씨 · 장소 표를 채운 위젯(상태창)은 표가 MD 요약이므로 넣지 않는다 — 게시판처럼 표에 안 잡히는 위젯만.
+  const WIDGET_TEXT_LIMIT = 6000;
+  function widgetCallouts(widgets, rendered) {
+    const out = [];
+    for (const widget of Array.isArray(widgets) ? widgets : []) {
+      if (widget?.kind !== 'jsx' || WIDGET_ROWS.some(key => widget.fields?.[key])) continue;
+      let text = drawnOf(rendered, widget.tag).text.replace(/\r\n?/g, '\n').replace(/[ \t\u00a0]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!text) continue;
+      if (text.length > WIDGET_TEXT_LIMIT) text = text.slice(0, WIDGET_TEXT_LIMIT).trimEnd() + ' …';
+      const name = String(widget.name || 'widget').replace(/[^\w가-힣 .-]/g, '').trim() || 'widget';
+      const lines = text.split('\n').map(line => line.trim().replace(/([\\`*_[\]<>|#~=])/g, '\\$1').replace(/^(\d+)\. /, '$1\\. ').replace(/^[-+] /, '\\$&'));
+      out.push(['> [!widget]- ' + name, ...lines.map(line => line ? '> ' + line : '>')].join('\n'));
+    }
+    return out;
   }
   // 본문 속 HTML 덩어리: 티팟 · 케이브덕 · 로판AI 화면은 답에 쓴 HTML(상태 카드 같은 것)을 그대로 그린다.
   // 줄 머리가 블록 태그로 시작하면 그 태그가 닫힐 때까지 한 덩어리. 끝내 안 닫히면 그 단락(빈 줄 앞)까지만.
@@ -2132,7 +2154,9 @@ ${transcript}
       if (h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
     } else if (data.type === 'cs-widget-ready' && typeof Babel !== 'undefined') {
       try {
-        if (lib === null) lib = compile(source().map(c => c.code).join('\\n;\\n'));
+        if (lib === null) lib = source().filter(c => /^[A-Za-z_]\\w*$/.test(c.name)).map(c => {   // 위젯마다 따로(같은 이름 const 가 부딪치지 않게)
+          try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
+        });
         event.source.postMessage({ type: 'cs-widget-code', lib, tag: compile('(' + frame.dataset.tag + ')') }, '*');
       } catch (error) { console.warn('[widget]', error); }
     }
@@ -2157,13 +2181,49 @@ ${JSX_REACT}
 ${JSX_PAGE_LIBS}
 <script>(() => {
   const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
+  // MD 용 글: 화면 배치를 따라 한 줄로 놓인 것(가로 flex)은 한 줄로, 블록은 줄을 나눈다. 버튼 · 숨은 것 · 접힌 내용 · 기호뿐인 줄은 뺀다.
+  const SKIP = /^(BUTTON|SVG|INPUT|TEXTAREA|SELECT|OPTION|SCRIPT|STYLE|NOSCRIPT|CANVAS|VIDEO|AUDIO|IFRAME|TEMPLATE)$/;
+  const textOf = node => {
+    if (node.nodeType === 3) return node.textContent.replace(/\\s+/g, ' ');
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName.toUpperCase();
+    if (SKIP.test(tag) || node.getAttribute('role') === 'button' || node.getAttribute('aria-hidden') === 'true') return '';
+    if (tag === 'BR') return '\\n';
+    const css = getComputedStyle(node);
+    if (css.display === 'none' || css.visibility === 'hidden') return '';   // 투명(opacity 0)은 나타나는 움직임일 때가 많아 센다
+    let kids = [...node.childNodes];
+    if (tag === 'DETAILS' && !node.open) kids = kids.filter(kid => kid.nodeType === 1 && kid.tagName.toUpperCase() === 'SUMMARY');
+    const row = /flex/.test(css.display) && !/column/.test(css.flexDirection);
+    const out = [];
+    let line = '';
+    for (const kid of kids) {
+      const text = textOf(kid);
+      if (text === '\\n') { out.push(line); line = ''; continue; }
+      if (!text.trim()) { if (!row && text) line += ' '; continue; }
+      const block = kid.nodeType === 1 && !/^(inline|contents)/.test(getComputedStyle(kid).display);
+      if (row) line += (line.trim() ? ' ' : '') + text.trim();
+      else if (block) { if (line.trim()) out.push(line); out.push(text); line = ''; }
+      else line += text;
+    }
+    if (line.trim()) out.push(line);
+    return out.join('\\n');
+  };
+  const widgetText = box => textOf(box).split('\\n').map(line => line.replace(/\\s+/g, ' ').trim())
+    .filter(line => /[\\p{L}\\p{N}]/u.test(line)).join('\\n');
   addEventListener('message', async event => {
     const data = event.data;
     if (event.source !== parent || !data || data.type !== 'cs-render' || !Array.isArray(data.tags)) return;
     let out = [];
     try {
       ${JSX_GLOBALS}
-      (0, eval)(compile(String(data.lib || '')));
+      // '화면에 보이면 시작'하는 위젯도 바로 그리게: 모든 상자가 보인다고 알린다(저장용 그림에서만)
+      self.IntersectionObserver = class { constructor(callback) { this.callback = callback; }
+        observe(target) { setTimeout(() => this.callback([{ isIntersecting: true, intersectionRatio: 1, target }], this), 0); }
+        unobserve() {} disconnect() {} takeRecords() { return []; } };
+      for (const part of Array.isArray(data.lib) ? data.lib : []) {   // 위젯마다 따로 컴파일 · 실행, 이름은 전역으로
+        if (!part || !/^[A-Za-z_]\\w*$/.test(part.name)) continue;
+        try { (0, eval)(compile(String(part.code) + '\\n;self[' + JSON.stringify(part.name) + '] = ' + part.name + ';')); } catch {}
+      }
       const before = new Set(document.head.querySelectorAll('style'));
       const boxes = data.tags.map(tag => {
         const box = document.createElement('div');
@@ -2177,7 +2237,7 @@ ${JSX_PAGE_LIBS}
       });
       await new Promise(done => setTimeout(done, 400));   // 처음 한 번 도는 효과(시계 · 애니메이션 시작값)까지
       const added = [...document.head.querySelectorAll('style')].filter(style => !before.has(style)).map(style => style.outerHTML).join('');
-      out = boxes.map(box => box.dataset.failed || !box.innerHTML.trim() ? '' : added + box.innerHTML);
+      out = boxes.map(box => box.dataset.failed || !box.innerHTML.trim() ? null : { html: added + box.innerHTML, text: widgetText(box) });
     } catch {}
     parent.postMessage({ type: 'cs-rendered', html: out }, '*');
   });
@@ -2188,7 +2248,7 @@ ${JSX_PAGE_LIBS}
   };
   ready();
 })();<\/script></body></html>`;
-  // tags → Map(tag → 안전하게 거른 HTML). 실패 · 시간 초과면 빈 Map(값 표로 대신한다).
+  // tags → Map(tag → { html: 안전하게 거른 HTML, text: 화면 글 }). 실패 · 시간 초과면 빈 Map(값 표로 대신한다).
   function teapotPrerender(components, tags, timeout = 30000) {
     const unique = [...new Set(tags.filter(tag => typeof tag === 'string' && tag))];
     if (!components?.length || !unique.length || !document.body) return Promise.resolve(new Map());
@@ -2206,9 +2266,10 @@ ${JSX_PAGE_LIBS}
         window.removeEventListener('message', onMessage);
         frame.remove();
         const drawn = new Map();
-        (Array.isArray(list) ? list : []).forEach((html, i) => {
-          const safe = i < unique.length && typeof html === 'string' ? safeWidgetHtml(html) : '';
-          if (safe.trim()) drawn.set(unique[i], safe);
+        (Array.isArray(list) ? list : []).forEach((item, i) => {
+          if (i >= unique.length || !item || typeof item.html !== 'string') return;
+          const html = safeWidgetHtml(item.html);
+          if (html.trim()) drawn.set(unique[i], { html, text: typeof item.text === 'string' ? item.text.slice(0, 20000) : '' });
         });
         resolve(drawn);
       };
@@ -2216,7 +2277,7 @@ ${JSX_PAGE_LIBS}
         if (event.source !== frame.contentWindow || !event.data || typeof event.data !== 'object') return;
         if (event.data.type === 'cs-render-ready' && !sent) {
           sent = true;
-          frame.contentWindow.postMessage({ type: 'cs-render', lib: components.map(c => c.code).join('\n;\n'), tags: unique }, '*');
+          frame.contentWindow.postMessage({ type: 'cs-render', lib: components.map(c => ({ name: c.name, code: c.code })), tags: unique }, '*');
         } else if (event.data.type === 'cs-rendered') finish(event.data.html);
       };
       const timer = setTimeout(() => finish([]), timeout);
@@ -2241,7 +2302,7 @@ ${JSX_REACT}
     done = true;
     try {
       ${JSX_GLOBALS}
-      (0, eval)(data.lib);
+      for (const code of [].concat(data.lib)) { try { if (code) (0, eval)(code); } catch (error) { console.warn('[widget]', error); } }
       const element = (0, eval)(data.tag);
       class Guard extends React.Component {
         constructor(props) { super(props); this.state = { failed: false }; }
@@ -2508,7 +2569,7 @@ ${JSX_REACT}
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
     const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(),
       jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
-    if (format === 'html' && opts.jsx && opts.widgets) {
+    if ((format === 'html' || format === 'md') && opts.jsx && opts.widgets) {
       const tags = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx').map(w => w.tag));
       if (tags.length) { message(t('widget.drawing')); opts.jsx.rendered = await teapotPrerender(components, tags); }
     }

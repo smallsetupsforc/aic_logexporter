@@ -604,6 +604,21 @@ async function teapot() {
   assert.ok(!/srcdoc="[^"]*widget-props/.test(drawn), '그림이 있으면 값 표 없음');
   const missed = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([['<Other />', 'x']]) } });
   assert.match(missed, /srcdoc="[^"]*widget-props/, '그 태그의 그림이 없으면 값 표');
+  // 지금 꼴 { html, text }: HTML 은 html, MD 는 표에 안 잡히는 위젯(게시판)만 그린 글을 접힌 칸으로
+  const boardTag = '<Board posts="잡담|물 끊김|익명|14:05" />';
+  const boardRows = [{ id: 'b', role: 'AI', body: '*게시판을 열었다.*', widgets: [...api.teapotWidgets(boardTag), widget] }];
+  const boardDrawn = new Map([
+    [boardTag, { html: '<div>게시판 그림</div>', text: '[잡담] 물 끊김 *3*\n익명1 · 14:05\n- 첫 줄 | 둘\n\n\n\n1. 끝' }],
+    [widget.tag, { html: '<div>상태 그림</div>', text: '상태 글' }]
+  ]);
+  const boardMd = api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: boardDrawn } });
+  assert.ok(boardMd.includes('> [!widget]- Board\n> \\[잡담\\] 물 끊김 \\*3\\*\n> 익명1 · 14:05\n> \\- 첫 줄 \\| 둘\n>\n> 1\\. 끝'), boardMd);
+  assert.ok(!/상태 글|\[!widget\]- StatusBar/.test(boardMd), '표를 채운 위젯(상태창)은 접힌 칸 없이 표만');
+  assert.match(boardMd, /^\| 장소 \|/m);
+  assert.ok(!/\[!widget\]/.test(api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', widgets: false, jsx: { ...jsx, rendered: boardDrawn } })), '위젯 빼기면 없음');
+  assert.ok(!/\[!widget\]/.test(api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', jsx })), '그린 글이 없으면 없음');
+  const boardHtml = api.serialize(boardRows, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: boardDrawn } });
+  assert.ok(boardHtml.includes('&lt;div&gt;게시판 그림&lt;/div&gt;') && boardHtml.includes('&lt;div&gt;상태 그림&lt;/div&gt;'), '{ html } 을 iframe 에');
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
   assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);
