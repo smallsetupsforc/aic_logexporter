@@ -538,10 +538,10 @@ async function teapot() {
   assert.ok(!/\| 항목/.test(api.readerMarkdown(pair, '등대', null, {}, allRepairs, { widgets: false })), '위젯 빼기');
   // 사이트 색: 지문 별표를 남기고 cssclass 를 단다(크랙 MD 는 그대로)
   const siteMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'en', { site: 'teapot' });
-  assert.match(siteMd, /^cssclasses:\n {2}- cracksafe-reader\n {2}- cs-site-teapot$/m);
+  assert.match(siteMd, /^cssclasses:\n {2}- wih-reader\n {2}- wih-site-teapot$/m);
   assert.match(siteMd, /^\*등대의 불이 3번째로 깜박였다\.\*$/m, '지문 별표 남김');
   assert.match(siteMd, /^\| Turn \| 3 \|$/m, '표 머리글은 고른 언어');
-  assert.ok(!/cs-site|^\*등대/m.test(md));
+  assert.ok(!/wih-site|^\*등대/m.test(md));
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(html, /<p><img src="https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&amp;token=fake-0000"[^>]*><\/p>/);
   assert.ok(!/<figcaption>/.test(html));
@@ -553,7 +553,7 @@ async function teapot() {
   assert.match(live, /<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="StatusBar" data-tag="&lt;StatusBar turnNumber=&quot;3&quot;/);
   assert.match(live, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;table class=&quot;widget-props&quot;/);
   assert.match(live, /script-src 'unsafe-inline' 'unsafe-eval' https:\/\/unpkg\.com/);
-  assert.match(live, /<script type="application\/json" id="cs-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
+  assert.match(live, /<script type="application\/json" id="wih-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
   assert.match(live, /@media\(prefers-color-scheme:dark\)\{\.assistant \.msg-content\{color:#d4d4af\}/, '사이트 색');
   assert.match(live, /<p class="widget-note">위젯은 저장한 때의 모습입니다\./);
   assert.equal(source.split("presets: [['typescript', { isTSX: true, allExtensions: true }], 'react']").length, 3, 'TypeScript 위젯 코드도 컴파일(저장본 · 미리 그리기 둘 다)');
@@ -712,7 +712,7 @@ async function caveduck() {
   const pair = rows.slice(4);
   const md = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'caveduck' });
   assert.match(md, /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
-  assert.match(md, /^ {2}- cs-site-caveduck$/m);
+  assert.match(md, /^ {2}- wih-site-caveduck$/m);
   assert.match(md, /^\*세라가 고개를 끄덕였다\.\*$/m, '지문 별표 남김');
   assert.match(md, /"알았어요\."\n\n\| 항목 \| 내용 \|\n\|---\|---\|\n\| 날씨 \| 🌫️안개 \|\n\| 장소 \| 북쪽 등대 \|\n$/);
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'caveduck' });

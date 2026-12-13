@@ -1,0 +1,96 @@
+/* Widget Inserted HTML Reader — 따뜻한 색 판 (갈색 코드블록 + 따뜻한 유저 카드)
+   기본 스니펫(wih-reader-plain.css) 위에 같이 켠다.
+   갈색·베이지·세피아·크림·웜그레이 계열 옵시디언 테마용.
+
+   바뀌는 것 : 코드블록(갈색), 본문 글자색, 유저 카드(> [!user]) 배경·테두리.
+   유저 카드 색은 고정값이 아니라 지금 테마의 배경색에 갈색을 조금 섞어 만든다.
+   그래서 테마 명도가 달라도 카드가 떠 보이지 않고 테마를 따라간다.
+   지문색과 대사색은 벌려 둔다: 대사는 짙은 에스프레소색, 지문은 채도 낮은 회갈색
+   (크림 배경 대비 대사 약 12.9 대 지문 약 4.0).
+*/
+
+.theme-light .wih-reader {
+  --wih-warm-text: #3a2a23;   /* 대사·본문: 짙은 에스프레소 (크림 배경 대비 약 12.9) */
+  --wih-warm-muted: #715b54;
+  --wih-desc-text: #857873;   /* 지문: 채도 낮은 회갈색 (크림 배경 대비 약 4.0) */
+  --wih-code-bg: #e8ddd5;
+  --wih-code-text: #4c3a34;
+  --wih-code-border: #cbb9ae;
+  --wih-code-accent: #b9a294;
+  --wih-code-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 1px 2px rgba(90, 70, 60, 0.09);
+  --wih-ai-bg: color-mix(
+    in srgb,
+    var(--background-primary) 89%,
+    var(--text-muted) 11%
+  );
+  --wih-ai-border: color-mix(
+    in srgb,
+    var(--background-modifier-border) 70%,
+    var(--text-muted) 30%
+  );
+}
+
+.theme-dark .wih-reader {
+  --wih-warm-text: #f3e7de;   /* 대사·본문: 밝은 크림 (짙은 갈색 배경 대비 약 12.6) */
+  --wih-warm-muted: #c9b5ab;
+  --wih-desc-text: #968982;   /* 지문: 가라앉은 회갈색 (짙은 갈색 배경 대비 약 4.5) */
+  --wih-code-bg: #1a1512;
+  --wih-code-text: #ead9cf;
+  --wih-code-border: rgba(205, 175, 155, 0.32);
+  --wih-code-accent: rgba(200, 160, 135, 0.6);
+  --wih-code-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.35);
+  --wih-ai-bg: color-mix(
+    in srgb,
+    var(--background-primary) 84%,
+    var(--text-muted) 16%
+  );
+  --wih-ai-border: color-mix(
+    in srgb,
+    var(--background-modifier-border) 68%,
+    var(--text-muted) 32%
+  );
+}
+
+.theme-light .wih-reader .callout-content,
+.theme-light .wih-reader .callout-content p,
+.theme-light .wih-reader .callout-content table,
+.theme-dark .wih-reader .callout-content,
+.theme-dark .wih-reader .callout-content p,
+.theme-dark .wih-reader .callout-content table {
+  color: var(--wih-warm-text) !important;
+  -webkit-text-fill-color: var(--wih-warm-text) !important;
+}
+
+.theme-light .wih-reader
+  .callout:is([data-callout="ai"], [data-callout="wih-ai"])
+  .callout-content > p:first-child,
+.theme-dark .wih-reader
+  .callout:is([data-callout="ai"], [data-callout="wih-ai"])
+  .callout-content > p:first-child {
+  color: var(--wih-warm-muted) !important;
+  -webkit-text-fill-color: var(--wih-warm-muted) !important;
+}
+
+.theme-light .wih-reader .callout-content :not(pre) > code,
+.theme-dark .wih-reader .callout-content :not(pre) > code {
+  color: var(--wih-warm-text) !important;
+  -webkit-text-fill-color: var(--wih-warm-text) !important;
+}
+
+/* ── 유저 카드 웜톤 ─────────────────────────────────────────── */
+/* 기본 스니펫의 유저 카드는 --wih-user-bg / --wih-user-border 두 변수만 본다.
+   여기서 그 두 값만 따뜻하게 바꾸므로 레이아웃·간격은 기본 스니펫 그대로다. */
+.theme-light .wih-reader {
+  --wih-user-bg: color-mix(in srgb, var(--background-primary) 88%, #b0896b 12%);
+  --wih-user-border: color-mix(in srgb, var(--background-modifier-border) 55%, #a98267 45%);
+}
+
+.theme-dark .wih-reader {
+  --wih-user-bg: color-mix(in srgb, var(--background-primary) 84%, #7d5c48 16%);
+  --wih-user-border: color-mix(in srgb, var(--background-modifier-border) 55%, #9c7a63 45%);
+}
+
+/* plain 양식: 턴 바(HUD 제목) 왼쪽 줄이 코드블록 강조색을 쓰므로 위에서 이미 갈색으로 따라온다.
+   ✦ 턴 바는 유저 카드 테두리색을 쓰므로 이것도 같이 따뜻해진다. */

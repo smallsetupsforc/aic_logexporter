@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.1
+// @version      1.12.2
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.1';
+  const EXPORTER = 'crack-turn-export 1.12.2';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -753,7 +753,7 @@
     return { lines: rendered, heading: header };
   }
 
-  // opts: { site, widgets, lang } — site 가 SITE_COLORS 에 있으면 지문 별표를 남기고 cs-site-<사이트> 클래스를 단다.
+  // opts: { site, widgets, lang } — site 가 SITE_COLORS 에 있으면 지문 별표를 남기고 wih-site-<사이트> 클래스를 단다.
   // widgets 가 false 가 아니면 AI 메시지 끝에 위젯 네 칸 표를 넣는다.
   function readerMarkdown(rows, title, matchHUD, stats, repair = REPAIR_DEFAULTS, opts = {}) {
     const keepStars = !!siteColors(opts.site);
@@ -797,7 +797,7 @@
 
     const switches = seq.slice(1).filter((s, i) => s.kind !== seq[i].kind);
     const switchTurns = switches.map(s => s.turn).filter(Number.isInteger);
-    const front = ['---', 'cssclasses:', '  - cracksafe-reader', ...(keepStars ? ['  - cs-site-' + opts.site] : []), 'reader_format: plain-v1',
+    const front = ['---', 'cssclasses:', '  - wih-reader', ...(keepStars ? ['  - wih-site-' + opts.site] : []), 'reader_format: plain-v1',
       'exporter: ' + EXPORTER, 'source_messages: ' + sourceMessages];
     const live = keepStars ? siteColors(opts.site, opts.colors)?.live : null;
     if (live) front.push('site_colors: "' + COLOR_KEYS.filter(key => live[key]).map(key => key + ' ' + live[key]).join(', ') + '"');
@@ -1007,7 +1007,7 @@
     const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
     const scripts = usesJsx ? `
   <p class="widget-note">${escape(tr(lang, 'widget.offline'))}</p>
-  <script type="application/json" id="cs-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
+  <script type="application/json" id="wih-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
   ${jsx.scripts || ''}
   <script>${jsx.script || ''}</script>` : '';
     const policy = usesJsx
@@ -2183,21 +2183,21 @@ ${transcript}
   const JSX_PAGE_LIBS = '<script src="' + JSX_CDN + '@babel/standalone@7.26.4/babel.min.js" crossorigin="anonymous"></script>';
   const JSX_PAGE_SCRIPT = `(() => {
   let lib = null;
-  const source = () => { try { return JSON.parse(document.getElementById('cs-jsx').textContent); } catch { return []; } };
+  const source = () => { try { return JSON.parse(document.getElementById('wih-jsx').textContent); } catch { return []; } };
   const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
   const frameOf = win => [...document.querySelectorAll('iframe.widget-jsx')].find(f => f.contentWindow === win);
   addEventListener('message', event => {
     const data = event.data, frame = frameOf(event.source);
     if (!frame || !data || typeof data !== 'object') return;
-    if (data.type === 'cs-widget-height') {
+    if (data.type === 'wih-widget-height') {
       const h = Number(data.height);
       if (h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
-    } else if (data.type === 'cs-widget-ready' && typeof Babel !== 'undefined') {
+    } else if (data.type === 'wih-widget-ready' && typeof Babel !== 'undefined') {
       try {
         if (lib === null) lib = source().filter(c => /^[A-Za-z_]\\w*$/.test(c.name)).map(c => {   // 위젯마다 따로(같은 이름 const 가 부딪치지 않게)
           try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
         });
-        event.source.postMessage({ type: 'cs-widget-code', lib, tag: compile('(' + frame.dataset.tag + ')') }, '*');
+        event.source.postMessage({ type: 'wih-widget-code', lib, tag: compile('(' + frame.dataset.tag + ')') }, '*');
       } catch (error) { console.warn('[widget]', error); }
     }
   });
@@ -2252,7 +2252,7 @@ ${JSX_PAGE_LIBS}
     .filter(line => /[\\p{L}\\p{N}]/u.test(line)).join('\\n');
   addEventListener('message', async event => {
     const data = event.data;
-    if (event.source !== parent || !data || data.type !== 'cs-render' || !Array.isArray(data.tags)) return;
+    if (event.source !== parent || !data || data.type !== 'wih-render' || !Array.isArray(data.tags)) return;
     let out = [];
     try {
       ${JSX_GLOBALS}
@@ -2279,11 +2279,11 @@ ${JSX_PAGE_LIBS}
       const added = [...document.head.querySelectorAll('style')].filter(style => !before.has(style)).map(style => style.outerHTML).join('');
       out = boxes.map(box => box.dataset.failed || !box.innerHTML.trim() ? null : { html: added + box.innerHTML, text: widgetText(box) });
     } catch {}
-    parent.postMessage({ type: 'cs-rendered', html: out }, '*');
+    parent.postMessage({ type: 'wih-rendered', html: out }, '*');
   });
   let tries = 0;
   const ready = () => {
-    if (typeof ReactDOM !== 'undefined' && typeof Babel !== 'undefined') parent.postMessage({ type: 'cs-render-ready' }, '*');
+    if (typeof ReactDOM !== 'undefined' && typeof Babel !== 'undefined') parent.postMessage({ type: 'wih-render-ready' }, '*');
     else if (tries++ < 200) setTimeout(ready, 100);
   };
   ready();
@@ -2315,10 +2315,10 @@ ${JSX_PAGE_LIBS}
       };
       const onMessage = event => {
         if (event.source !== frame.contentWindow || !event.data || typeof event.data !== 'object') return;
-        if (event.data.type === 'cs-render-ready' && !sent) {
+        if (event.data.type === 'wih-render-ready' && !sent) {
           sent = true;
-          frame.contentWindow.postMessage({ type: 'cs-render', lib: components.map(c => ({ name: c.name, code: c.code })), tags: unique }, '*');
-        } else if (event.data.type === 'cs-rendered') finish(event.data.html);
+          frame.contentWindow.postMessage({ type: 'wih-render', lib: components.map(c => ({ name: c.name, code: c.code })), tags: unique }, '*');
+        } else if (event.data.type === 'wih-rendered') finish(event.data.html);
       };
       const timer = setTimeout(() => finish([]), timeout);
       window.addEventListener('message', onMessage);
@@ -2332,13 +2332,13 @@ ${JSX_PAGE_LIBS}
 ${JSX_REACT}
 <script>(() => {
   const root = document.getElementById('root'), fallback = root.innerHTML;
-  const height = () => parent.postMessage({ type: 'cs-widget-height', height: Math.ceil(document.body.scrollHeight) }, '*');
+  const height = () => parent.postMessage({ type: 'wih-widget-height', height: Math.ceil(document.body.scrollHeight) }, '*');
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(height).observe(document.body);
   height();
   let done = false, tries = 0;
   addEventListener('message', event => {
     const data = event.data;
-    if (done || event.source !== parent || !data || data.type !== 'cs-widget-code' || typeof ReactDOM === 'undefined') return;
+    if (done || event.source !== parent || !data || data.type !== 'wih-widget-code' || typeof ReactDOM === 'undefined') return;
     done = true;
     try {
       ${JSX_GLOBALS}
@@ -2355,7 +2355,7 @@ ${JSX_REACT}
   });
   const ready = () => {
     if (done || tries++ > 80) return;
-    if (typeof ReactDOM !== 'undefined') parent.postMessage({ type: 'cs-widget-ready' }, '*');
+    if (typeof ReactDOM !== 'undefined') parent.postMessage({ type: 'wih-widget-ready' }, '*');
     setTimeout(ready, 250);
   };
   ready();
