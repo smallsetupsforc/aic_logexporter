@@ -21,7 +21,11 @@ cssclasses:
 
 ## 예전에 저장한 노트 정리
 
-1.12.3 전에 저장한 노트는 머리 속성 이름이 예전 것이고, 점검용 숫자도 들어 있습니다. [tools/migrate-notes.cjs](../tools/migrate-notes.cjs)로 한꺼번에 새 규칙에 맞출 수 있습니다. [Node.js](https://nodejs.org/)가 필요합니다.
+1.12.3 전에 저장한 노트는 머리 속성 이름이 예전 것이고, 점검용 숫자도 들어 있습니다. 노트 정리 도구로 한꺼번에 새 규칙에 맞출 수 있습니다.
+
+**브라우저에서 (설치 없음)**: [노트 정리 도구 열기](https://smallsetupsforc.github.io/aic_logexporter/migrate-notes.html) → 노트 폴더 고르기 → 목록 확인 → 고치기. 노트는 내 컴퓨터 밖으로 나가지 않습니다. 크롬 · 엣지 · 웨일 같은 크롬 계열 브라우저에서는 고른 폴더에 바로 고쳐 쓰고(처음에 폴더 수정 허용을 한 번 묻습니다), 다른 브라우저에서는 고친 노트를 zip으로 받아 노트 폴더에 덮어씁니다. 아래 옵션은 화면의 체크 칸으로 고릅니다.
+
+**Node.js로**: [tools/migrate-notes.cjs](../tools/migrate-notes.cjs)도 같은 일을 합니다. [Node.js](https://nodejs.org/)가 필요합니다.
 
 ```sh
 node tools/migrate-notes.cjs "<노트 폴더>"                    # 바뀔 노트만 보여 줍니다 (아무것도 안 고침)
@@ -33,7 +37,7 @@ node tools/migrate-notes.cjs "<노트 폴더>" --write --rename   # 파일 이�
 - `cssclasses`는 `wih-reader` · `wih-site-<사이트>`로 바꾸고, `reader_format` · `exporter` · HUD 턴 범위만 남깁니다. 메시지 수 · 대사 글리프 · 보정 수 · 읽은 색, 그 전 변환기(`converter_version`)가 적던 점검용 값은 지웁니다.
 - `tags` · `aliases`처럼 내가 넣은 속성은 그대로 둡니다. 이것까지 지우려면 `--clear-all`을 붙입니다.
 - `--rename`은 옛 이름(`제목_방ID_구간_시각.md`)에 든 시각을 내 컴퓨터 시각으로 바꿔 새 이름을 만듭니다. 같은 분이 겹치면 ` (1)`을 붙입니다. 이름을 바꾸면 그 노트를 가리키던 `[[링크]]`가 끊길 수 있습니다.
-- `--write`로 고친 노트의 원본은 노트 폴더 안 `.wih-backup-<시각>/`에 같은 경로로 보관합니다. 결과를 확인한 뒤 지워도 됩니다.
+- 고친 노트의 원본은 노트 폴더 안 `.wih-backup-<시각>/`에 같은 경로로 보관합니다. 결과를 확인한 뒤 지워도 됩니다.
 - 두 번 돌려도 이미 고친 노트는 다시 고치지 않습니다.
 
 ## Image Visibility Toggle 수동 설치

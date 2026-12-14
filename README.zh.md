@@ -27,7 +27,7 @@
 | HTML | 可在文件内切换小说式和聊天式的独立 HTML |
 | TXT | 可直接粘贴到 [Mongmongup](https://sung-undarum.github.io/Mongmongup/)（韩文摘录图片制作工具）原文框的文本 |
 
-文件名为 `标题_YYYY-MM-DD_HH-mm.md`（本机时间，精确到分钟）。同一分钟内再次保存时，浏览器会加上 ` (1)`。MD 开头属性只保留阅读器用到的：`cssclasses`、`reader_format`、`exporter` 和 HUD 回合范围（`source_start_hud_turn` · `source_end_hud_turn`）。1.12.3 之前保存的笔记可以用 `node tools/migrate-notes.cjs "<笔记文件夹>"` 一次更新（先只预览，加 `--write` 才真正修改；详见韩文的 [Obsidian 说明](./obsidian/README.md)）。
+文件名为 `标题_YYYY-MM-DD_HH-mm.md`（本机时间，精确到分钟）。同一分钟内再次保存时，浏览器会加上 ` (1)`。MD 开头属性只保留阅读器用到的：`cssclasses`、`reader_format`、`exporter` 和 HUD 回合范围（`source_start_hud_turn` · `source_end_hud_turn`）。1.12.3 之前保存的笔记可以在浏览器中用[笔记整理工具](https://smallsetupsforc.github.io/aic_logexporter/migrate-notes.html)（韩文界面），或用 `node tools/migrate-notes.cjs "<笔记文件夹>"` 一次更新（先只预览，加 `--write` 才真正修改；详见韩文的 [Obsidian 说明](./obsidian/README.md)）。
 
 TXT 按 Mongmongup 逐行读取的规则整理。它会去掉 `[AI · #3]` 这样的标题行、HUD 行、已闭合的代码块（状态栏）和引用符号 `>`，把对白行统一为 `名字｜"对白"`，并去掉 `*叙述*` 的星号（只要出现三处星号，Mongmongup 就会把星号以外的内容全部当作对白）。在你自己的消息里，以引号开头的行前会加上 **我的角色名**（留空则为 `用户`），让它被读作你的对白。如果名字不符合 Mongmongup 的命名规则（14 个字符以内、最多两个词、不含标点），则使用 `用户`。
 
