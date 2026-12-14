@@ -27,7 +27,7 @@
 | HTML | 파일 안에서 소설형·채팅형을 전환할 수 있는 단독 HTML |
 | TXT | [몽몽업(먼백업 · 발췌 이미지 메이커)](https://sung-undarum.github.io/Mongmongup/) 원본 칸에 그대로 붙여넣는 글 |
 
-파일 이름은 `제목_YYYY-MM-DD_HH-mm.md`(내 컴퓨터 시각, 분까지)입니다. 같은 분에 또 저장하면 브라우저가 ` (1)`을 붙입니다. MD 머리 속성에는 리더에 쓰는 것만 남깁니다: `cssclasses`, `reader_format`, `exporter`, HUD 턴 범위(`source_start_hud_turn` · `source_end_hud_turn`). 예전에 저장한 노트는 [노트 정리 도구](./obsidian/README.md#예전에-저장한-노트-정리)로 한꺼번에 맞출 수 있습니다.
+파일 이름은 `제목_YYYY-MM-DD_HH-mm.md`(내 컴퓨터 시각, 분까지)입니다. 같은 분에 또 저장하면 브라우저가 ` (1)`을 붙입니다. MD 머리 속성에는 리더에 쓰는 것만 남깁니다: `cssclasses`, `reader_format`, `exporter`, HUD 턴 범위(`source_start_hud_turn` · `source_end_hud_turn`). 예전에 저장한 노트는 [노트 정리 도구](https://smallsetupsforc.github.io/aic_logexporter/migrate-notes.html)로 브라우저에서 한꺼번에 맞출 수 있습니다([설명](./obsidian/README.md#예전에-저장한-노트-정리)).
 
 TXT는 몽몽업이 줄 단위로 읽는 규칙에 맞춥니다. `[AI · #3]` 같은 머리줄, HUD 첫 줄, 닫힌 코드블록(상태창), 인용 `>` 표시를 빼고, 대사 줄은 `이름｜"대사"`로 통일하며, `*지문*` 별표를 걷습니다(별표가 세 군데만 있어도 몽몽업이 별표 밖을 전부 대사로 읽기 때문입니다). 유저 메시지에서 따옴표로 시작하는 줄에는 **내 캐릭터명**(비우면 `유저`)을 붙여 내 대사로 읽히게 합니다. 이름이 몽몽업 이름 규칙(14자 · 두 낱말 이하 · 문장부호 없음)에 맞지 않으면 `유저`를 씁니다.
 

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노트 정리 도구 · aic_logexporter</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+  :root { color-scheme: light dark; --bg: #fbf8f3; --fg: #2d2a26; --muted: #7a7268; --line: #e4ddd2; --accent: #b4573a; --card: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1d1b19; --fg: #ece6dd; --muted: #a39a8e; --line: #3a3530; --accent: #e08a6a; --card: #262320; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.5em; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 0 0 16px; }
+  h2 { font-size: 1.05em; margin: 0 0 10px; }
+  ul.notes { margin: 0; padding-left: 1.2em; color: var(--muted); }
+  label { display: block; margin: 6px 0; cursor: pointer; }
+  label small { display: block; margin-left: 1.7em; color: var(--muted); }
+  button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; margin: 4px 8px 4px 0; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { margin: 10px 0 0; min-height: 1.6em; }
+  #status.err { color: #d0443a; }
+  #list { list-style: none; margin: 12px 0 0; padding: 0; max-height: 420px; overflow: auto; font-size: .92em; }
+  #list li { padding: 5px 0; border-top: 1px solid var(--line); word-break: break-all; }
+  #list .tag { display: inline-block; font-size: .8em; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-right: 6px; }
+  #list .to { color: var(--accent); }
+  .hidden { display: none !important; }
+  .note { color: var(--muted); font-size: .9em; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>노트 정리 도구</h1>
+  <p class="sub">1.12.3 전에 저장한 Reader MD 노트의 머리 속성(과 파일 이름)을 새 규칙에 맞춥니다. 노트는 내 컴퓨터 밖으로 나가지 않아요.</p>
+
+  <section>
+    <h2>1. 고를 것</h2>
+    <label><input type="checkbox" id="rename"> 파일 이름도 <code>제목_YYYY-MM-DD_HH-mm.md</code> 로 바꾸기
+      <small>옛 이름에 든 시각을 내 컴퓨터 시각으로 바꿉니다. 그 노트를 가리키던 [[링크]]가 끊길 수 있어요.</small></label>
+    <label><input type="checkbox" id="clearAll"> 내가 넣은 속성(tags · aliases 등)까지 지우기
+      <small>리더에 쓰는 속성만 남깁니다. 보통은 끄고 쓰세요.</small></label>
+  </section>
+
+  <section>
+    <h2>2. 노트 폴더 고르기</h2>
+    <button id="pick">노트 폴더 고르기</button>
+    <input type="file" id="pickInput" webkitdirectory multiple class="hidden">
+    <p class="note" id="modeNote"></p>
+    <p id="status" role="status"></p>
+    <ul id="list"></ul>
+  </section>
+
+  <section id="applyBox" class="hidden">
+    <h2>3. 고치기</h2>
+    <button id="apply">고치기</button>
+    <p class="note" id="applyNote"></p>
+  </section>
+
+  <section>
+    <h2>알아 두기</h2>
+    <ul class="notes">
+      <li>머리에 <code>reader_format: plain-v1</code> 이 있거나 <code>cssclasses</code> 에 리더 클래스가 있는 노트만 고칩니다. 하위 폴더도 보고, <code>.obsidian</code> 안은 건드리지 않아요.</li>
+      <li>고친 노트의 원본은 노트 폴더 안 <code>.wih-backup-&lt;시각&gt;/</code> 에 같은 경로로 보관해요. 확인한 뒤 지워도 됩니다.</li>
+      <li>두 번 돌려도 이미 고친 노트는 다시 고치지 않아요.</li>
+      <li>폴더에 바로 고쳐 쓰는 건 크롬 · 엣지 · 웨일 같은 크롬 계열 브라우저에서 돼요. 다른 브라우저에서는 고친 노트를 zip 으로 받아 덮어씁니다.</li>
+      <li>Node.js 가 있으면 같은 일을 <code>node tools/migrate-notes.cjs</code> 로도 할 수 있어요. <a href="https://github.com/smallsetupsforc/aic_logexporter/blob/main/obsidian/README.md#예전에-저장한-노트-정리">설명</a></li>
+    </ul>
+  </section>
+</main>
+<script id="core">
+// ── core 시작: 아래부터 'core 끝'까지는 docs/migrate-notes.html(GitHub Pages) 에 글자 그대로 들어간다 (tester 가 같은지 본다) ──
+const KEEP = ['reader_format', 'exporter', 'source_start_hud_turn', 'source_end_hud_turn'];
+// 지우는 속성: 발췌기가 적던 점검용 숫자 + 그 전 변환기(converter_version: 2.12-plain-reader)가 적던 점검용 값.
+const DROP = new RegExp('^(?:' + [
+  'source_messages', 'source_joined_fragments', 'site_colors', 'dialogue_glyphs?_[a-z_]+', 'inline_unclosed_repaired',
+  'narration_unclosed_repaired', 'fences_unclosed_repaired', 'image_links_closed',
+  'source_format', 'source_file', 'converter_version', 'source_start_message', 'source_total_messages', 'narration_marks',
+  'images_removed', 'lore_blocks_removed', 'unclosed_narration_repaired', 'unclosed_code_fences_repaired',
+  'narration_dialogue_breaks_added', 'dialogue_names_bolded', 'pc_name', 'ai_turns', 'user_turns', 'ai_split_[a-z_]+', 'plain_[a-z_]+',
+].join('|') + ')$');
+const CLASS = { 'cracksafe-reader': 'wih-reader' };
+const mapClass = name => CLASS[name] || name.replace(/^cs-site-/, 'wih-site-');
+const READER_CLASS = /^(?:cracksafe-reader|wih-reader|cs-site-[a-z]+|wih-site-[a-z]+)$/;
+// 옛 파일 이름: 제목_방ID끝6자_구간_2026-12-12T12-03-04-393Z.md (구간에는 _ 가 없다). 시각은 UTC.
+const OLD_NAME = /^(.+)_([^_]{1,6})_([^_]+)_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?: \(\d+\))?\.md$/;
+const SKIP_DIRS = new Set(['.obsidian', '.trash', '.git', 'node_modules']);
+
+// 머리(--- … ---)를 맨 윗줄 열쇠마다 덩어리로 자른다. 들여쓴 줄(  - 항목)은 앞 열쇠에 붙는다.
+function splitFront(text) {
+  const m = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
+  if (!m) return null;
+  const entries = [];
+  for (const line of m[1].split('\n')) {
+    const key = /^([A-Za-z0-9_-]+)\s*:(.*)$/.exec(line);
+    if (key) entries.push({ key: key[1], inline: key[2].trim(), lines: [line] });
+    else if (entries.length) entries[entries.length - 1].lines.push(line);
+    else entries.push({ key: null, inline: '', lines: [line] });   // 열쇠 없는 앞 줄(주석 등)은 그대로
+  }
+  return { entries, body: text.slice(m[0].length) };
+}
+
+function classesOf(entry) {
+  if (!entry) return [];
+  const clean = s => s.trim().replace(/^["']|["']$/g, '');
+  if (entry.inline) {
+    const inner = entry.inline.replace(/^\[|\]$/g, '');
+    return inner.split(/[,\s]+/).map(clean).filter(Boolean);
+  }
+  return entry.lines.slice(1).map(l => /^\s*-\s*(.*)$/.exec(l)).filter(Boolean).map(m => clean(m[1])).filter(Boolean);
+}
+
+// 리더 노트: reader_format: plain-v1 이 있거나, cssclasses 에 리더 클래스가 있는 노트(머리에 cssclasses 만 있던 옛 노트).
+function isReader(byKey, classes) {
+  return /^plain-v1$/.test((byKey.get('reader_format')?.inline || '').replace(/^["']|["']$/g, '')) || classes.some(c => READER_CLASS.test(c));
+}
+
+// 노트 한 편의 새 글. 고칠 게 없으면 null.
+function migrateText(text, { clearAll = false } = {}) {
+  const crlf = text.includes('\r\n');
+  const plain = crlf ? text.replace(/\r\n/g, '\n') : text;
+  const front = splitFront(plain);
+  if (!front) return null;
+  const byKey = new Map(front.entries.filter(e => e.key).map(e => [e.key, e]));
+  const old = classesOf(byKey.get('cssclasses'));
+  if (!isReader(byKey, old)) return null;
+
+  const classes = [...new Set(old.map(mapClass))];
+  if (!classes.includes('wih-reader')) classes.unshift('wih-reader');
+  const out = ['cssclasses:', ...classes.map(c => '  - ' + c)];
+  for (const key of KEEP) if (byKey.has(key)) out.push(...byKey.get(key).lines);
+  if (!clearAll) {
+    for (const e of front.entries) {
+      if (e.key === 'cssclasses' || KEEP.includes(e.key) || (e.key && DROP.test(e.key))) continue;
+      out.push(...e.lines);
+    }
+  }
+  const next = '---\n' + out.join('\n') + '\n---\n' + front.body;
+  if (next === plain) return null;
+  return crlf ? next.replace(/\n/g, '\r\n') : next;
+}
+
+// 옛 파일 이름 → 새 이름(내 컴퓨터 시각, 분까지). 옛 꼴이 아니면 null.
+function newName(file) {
+  const m = OLD_NAME.exec(file);
+  if (!m) return null;
+  const [, title, , , y, mo, d, h, mi, s, ms] = m;
+  const when = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s, +ms));
+  const two = n => String(n).padStart(2, '0');
+  return `${title}_${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}_${two(when.getHours())}-${two(when.getMinutes())}.md`;
+}
+
+// ── core 끝 ──
+</script>
+<script>
+'use strict';
+// ── 여기부터는 브라우저 판만의 부분: 폴더 읽기 · 미리 보기 · 고치기 · zip ──
+const $ = id => document.getElementById(id);
+const canWrite = typeof window.showDirectoryPicker === 'function';
+let current = null;   // { kind: 'fs' | 'files', root, changes }
+
+const status = (text, err = false) => { $('status').textContent = text; $('status').className = err ? 'err' : ''; };
+const two = n => String(n).padStart(2, '0');
+const stampNow = () => new Date().toISOString().replace(/[:.]/g, '-');
+const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+const join = (dir, name) => dir ? dir + '/' + name : name;
+const skipDir = name => SKIP_DIRS.has(name) || name.startsWith('.wih-backup-');
+
+// 이미 있거나 이번에 쓸 이름과 겹치면 브라우저처럼 " (1)" 을 붙인다 (node 판 freeName 과 같은 규칙).
+async function freeName(dir, name, taken, exists) {
+  let candidate = name;
+  for (let n = 1; await exists(join(dir, candidate)) || taken.has(join(dir, candidate)); n++)
+    candidate = name.replace(/\.md$/, ` (${n}).md`);
+  taken.add(join(dir, candidate));
+  return candidate;
+}
+
+// notes: [{ path, text }] → node 판 plan 과 같은 결과 [{ path, text: 고친 글 | null, to: 새 경로 | null, original }]
+async function plan(notes, { rename = false, clearAll = false } = {}, exists) {
+  const taken = new Set(), changes = [];
+  for (const { path, text } of notes) {
+    const fixed = migrateText(text, { clearAll });
+    const front = fixed === null ? splitFront(text.replace(/\r\n/g, '\n')) : null;
+    const byKey = front ? new Map(front.entries.filter(e => e.key).map(e => [e.key, e])) : null;
+    const reader = fixed !== null || (!!byKey && isReader(byKey, classesOf(byKey.get('cssclasses'))));
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    const target = rename && reader ? newName(name) : null;
+    const to = target ? join(dirOf(path), await freeName(dirOf(path), target, taken, exists)) : null;
+    if (fixed !== null || to) changes.push({ path, text: fixed, to, original: text });
+  }
+  return changes;
+}
+
+// ── 크롬 계열: 폴더에 바로 쓴다 ──
+async function* walk(dir, prefix = '') {
+  const entries = [];
+  for await (const [name, handle] of dir.entries()) entries.push([name, handle]);
+  entries.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  for (const [name, handle] of entries) {
+    if (handle.kind === 'directory') { if (!skipDir(name)) yield* walk(handle, join(prefix, name)); }
+    else if (/\.md$/i.test(name)) yield { path: join(prefix, name), handle };
+  }
+}
+async function dirAt(root, dir, create = false) {
+  let h = root;
+  for (const part of dir ? dir.split('/') : []) h = await h.getDirectoryHandle(part, { create });
+  return h;
+}
+async function fsExists(root, p) {
+  try { await (await dirAt(root, dirOf(p))).getFileHandle(p.slice(p.lastIndexOf('/') + 1)); return true; }
+  catch (e) { if (e && e.name === 'NotFoundError') return false; throw e; }
+}
+async function writeFile(root, p, text) {
+  const file = await (await dirAt(root, dirOf(p), true)).getFileHandle(p.slice(p.lastIndexOf('/') + 1), { create: true });
+  const w = await file.createWritable();
+  await w.write(text);
+  await w.close();
+}
+async function applyFs(root, changes, stamp = stampNow()) {
+  const backup = '.wih-backup-' + stamp;
+  for (const { path, text, to, original } of changes) {
+    await writeFile(root, join(backup, path), original);
+    if (text !== null) await writeFile(root, path, text);
+    if (to) {
+      await writeFile(root, to, text !== null ? text : original);
+      await (await dirAt(root, dirOf(path))).removeEntry(path.slice(path.lastIndexOf('/') + 1));
+    }
+  }
+  return backup;
+}
+
+// ── 그 밖의 브라우저: 고친 노트를 zip 으로 (압축 없이 담기, UTF-8 이름) ──
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const now = new Date(), time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let offset = 0;
+  for (const { name, text } of files) {
+    const nameBytes = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const head = (sig, extra) => { const b = new DataView(new ArrayBuffer(extra)); b.setUint32(0, sig, true); return b; };
+    const local = head(0x04034b50, 30);
+    [[4, 20], [6, 0x0800], [8, 0], [10, time], [12, date]].forEach(([o, v]) => local.setUint16(o, v, true));
+    local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true); local.setUint16(26, nameBytes.length, true);
+    const cen = head(0x02014b50, 46);
+    [[4, 20], [6, 20], [8, 0x0800], [10, 0], [12, time], [14, date]].forEach(([o, v]) => cen.setUint16(o, v, true));
+    cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true); cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
+    parts.push(local, nameBytes, data); central.push(cen, nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const size = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// ── 화면 ──
+const options = () => ({ rename: $('rename').checked, clearAll: $('clearAll').checked });
+function show(changes) {
+  const list = $('list'); list.textContent = '';
+  for (const { path, text, to } of changes) {
+    const li = document.createElement('li');
+    if (text !== null) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '속성 정리'; li.append(t); }
+    li.append(path);
+    if (to) { const s = document.createElement('span'); s.className = 'to'; s.textContent = '  → ' + to.slice(to.lastIndexOf('/') + 1); li.append(s); }
+    list.append(li);
+  }
+  $('applyBox').classList.toggle('hidden', !changes.length);
+  $('apply').disabled = !changes.length;
+  status(changes.length ? `${changes.length}개 노트가 바뀔 예정이에요. 아직 아무것도 안 고쳤어요.` : '고칠 노트가 없어요.');
+}
+async function refresh() {
+  if (!current) return;
+  status('노트를 읽는 중…');
+  try {
+    if (current.kind === 'fs') {
+      const notes = [];
+      for await (const { path, handle } of walk(current.root)) notes.push({ path, text: await (await handle.getFile()).text() });
+      current.changes = await plan(notes, options(), p => fsExists(current.root, p));
+    } else {
+      current.changes = await plan(current.notes, options(), async p => current.paths.has(p));
+    }
+    show(current.changes);
+  } catch (e) { status('노트를 읽지 못했어요: ' + (e && e.message || e), true); }
+}
+
+$('modeNote').textContent = canWrite
+  ? '고른 폴더에 바로 고쳐 써요. 브라우저가 이 폴더를 고쳐도 되는지 한 번 물어봐요.'
+  : '이 브라우저는 폴더에 바로 쓰지 못해요. 고친 노트를 zip 으로 받아 노트 폴더에 덮어쓰는 방식이에요.';
+$('applyNote').textContent = canWrite
+  ? '원본은 노트 폴더 안 .wih-backup-<시각>/ 에 먼저 보관하고 고쳐요.'
+  : 'zip 안에는 고친 노트와, 원본을 담은 .wih-backup-<시각>/ 폴더가 같이 들어 있어요. 이름을 바꾼 노트는 옛 이름 파일을 직접 지워 주세요.';
+
+$('pick').addEventListener('click', async () => {
+  if (!canWrite) { $('pickInput').click(); return; }
+  try {
+    const root = await window.showDirectoryPicker({ id: 'wih-notes', mode: 'readwrite' });
+    current = { kind: 'fs', root, changes: [] };
+    await refresh();
+  } catch (e) { if (!e || e.name !== 'AbortError') status('폴더를 열지 못했어요: ' + (e && e.message || e), true); }
+});
+$('pickInput').addEventListener('change', async () => {
+  const files = [...$('pickInput').files];
+  if (!files.length) return;
+  const rel = f => (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name;
+  const kept = files.filter(f => { const parts = rel(f).split('/'); return /\.md$/i.test(f.name) && !parts.slice(0, -1).some(skipDir); })
+    .sort((a, b) => rel(a) < rel(b) ? -1 : rel(a) > rel(b) ? 1 : 0);
+  current = { kind: 'files', notes: await Promise.all(kept.map(async f => ({ path: rel(f), text: await f.text() }))), paths: new Set(files.map(rel)), changes: [] };
+  await refresh();
+});
+$('rename').addEventListener('change', refresh);
+$('clearAll').addEventListener('change', refresh);
+$('apply').addEventListener('click', async () => {
+  if (!current || !current.changes.length) return;
+  $('apply').disabled = true;
+  const changes = current.changes;
+  try {
+    if (current.kind === 'fs') {
+      const backup = await applyFs(current.root, changes);
+      status(`${changes.length}개 노트를 고쳤어요. 원본은 ${backup} 에 있어요.`);
+      $('list').textContent = ''; $('applyBox').classList.add('hidden');
+    } else {
+      const backup = '.wih-backup-' + stampNow();
+      const files = [];
+      for (const { path, text, to, original } of changes) {
+        files.push({ name: join(backup, path), text: original });
+        files.push({ name: to || path, text: text !== null ? text : original });
+      }
+      const d = new Date();
+      download(zip(files), `wih-notes_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}.zip`);
+      const renamed = changes.filter(c => c.to).length;
+      status(`${changes.length}개 노트를 zip 으로 받았어요. 노트 폴더에 풀어 덮어써 주세요.` + (renamed ? ` 이름을 바꾼 ${renamed}개는 옛 이름 파일을 지워 주세요.` : ''));
+      $('apply').disabled = false;
+    }
+  } catch (e) { status('고치다가 멈췄어요: ' + (e && e.message || e) + ' — 이미 고친 노트의 원본은 .wih-backup- 폴더에 있어요.', true); $('apply').disabled = false; }
+});
+
+// 검사(tester)에서 쓰는 손잡이
+window.WIH = { migrateText, newName, plan, zip, crc32 };
+</script>
+</body>
+</html>

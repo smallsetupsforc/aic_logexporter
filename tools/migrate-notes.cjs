@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// ── core 시작: 아래부터 'core 끝'까지는 docs/migrate-notes.html(GitHub Pages) 에 글자 그대로 들어간다 (tester 가 같은지 본다) ──
 const KEEP = ['reader_format', 'exporter', 'source_start_hud_turn', 'source_end_hud_turn'];
 // 지우는 속성: 발췌기가 적던 점검용 숫자 + 그 전 변환기(converter_version: 2.12-plain-reader)가 적던 점검용 값.
 const DROP = new RegExp('^(?:' + [
@@ -93,6 +94,8 @@ function newName(file) {
   const two = n => String(n).padStart(2, '0');
   return `${title}_${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}_${two(when.getHours())}-${two(when.getMinutes())}.md`;
 }
+
+// ── core 끝 ──
 
 // 이미 있거나 이번에 쓸 이름과 겹치면 브라우저처럼 " (1)" 을 붙인다.
 function freeName(dir, name, taken) {

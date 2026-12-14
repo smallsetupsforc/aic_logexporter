@@ -27,7 +27,7 @@ AIチャットのログを手軽に保存します。
 | HTML | ファイル内で小説風・チャット風を切り替えられる単体の HTML |
 | TXT | [Mongmongup](https://sung-undarum.github.io/Mongmongup/)（韓国語の抜粋画像メーカー）の原文欄にそのまま貼り付けられるテキスト |
 
-ファイル名は `タイトル_YYYY-MM-DD_HH-mm.md`（自分のパソコンの時刻、分まで）です。同じ分にもう一度保存するとブラウザが ` (1)` を付けます。MD の先頭プロパティはリーダーが使うものだけです：`cssclasses`、`reader_format`、`exporter`、HUD ターン範囲（`source_start_hud_turn` · `source_end_hud_turn`）。1.12.3 より前に保存したノートは `node tools/migrate-notes.cjs "<ノートのフォルダ>"` でまとめて直せます（まず確認だけ、`--write` で実際に変更。詳しくは韓国語の [Obsidian ガイド](./obsidian/README.md)）。
+ファイル名は `タイトル_YYYY-MM-DD_HH-mm.md`（自分のパソコンの時刻、分まで）です。同じ分にもう一度保存するとブラウザが ` (1)` を付けます。MD の先頭プロパティはリーダーが使うものだけです：`cssclasses`、`reader_format`、`exporter`、HUD ターン範囲（`source_start_hud_turn` · `source_end_hud_turn`）。1.12.3 より前に保存したノートはブラウザの[ノート整理ツール](https://smallsetupsforc.github.io/aic_logexporter/migrate-notes.html)（韓国語画面）か `node tools/migrate-notes.cjs "<ノートのフォルダ>"` でまとめて直せます（まず確認だけ、`--write` で実際に変更。詳しくは韓国語の [Obsidian ガイド](./obsidian/README.md)）。
 
 TXT は Mongmongup が一行ずつ読む規則に合わせています。`[AI · #3]` のような見出し行、HUD の行、閉じたコードブロック（ステータス欄）、引用の `>` を取り除き、台詞の行は `名前｜"台詞"` にそろえ、`*地の文*` のアスタリスクを外します（アスタリスクが三か所あるだけで、Mongmongup はアスタリスクの外側をすべて台詞として読むためです）。ユーザーのメッセージで引用符から始まる行には **自キャラ名**（空欄なら `ユーザー`）を付け、自分の台詞として読まれるようにします。名前が Mongmongup の名前の規則（14文字・二語まで・句読点なし）に合わない場合は `ユーザー` を使います。
 
