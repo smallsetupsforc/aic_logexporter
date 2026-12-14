@@ -6,18 +6,26 @@
 //     --rename      파일 이름도 제목_YYYY-MM-DD_HH-mm.md 로 (옵시디언 [[링크]]가 끊길 수 있다)
 //     --clear-all   리더에 쓰는 속성만 남기고 내가 넣은 속성(tags 등)까지 지운다
 //
-// 고치는 노트: 머리에 reader_format: plain-v1 이 있는 것만 (이 발췌기로 만든 노트). 다른 노트는 건드리지 않는다.
+// 고치는 노트: 머리에 reader_format: plain-v1 이 있거나 cssclasses 에 리더 클래스가 있는 것만. 다른 노트는 건드리지 않는다.
 // 남기는 속성: cssclasses(cracksafe-reader → wih-reader, cs-site-* → wih-site-*) · reader_format · exporter ·
-//   source_start_hud_turn · source_end_hud_turn. 지우는 속성: 발췌기가 적던 점검용 숫자와 site_colors.
+//   source_start_hud_turn · source_end_hud_turn. 지우는 속성: 발췌기 · 그 전 변환기가 적던 점검용 값과 site_colors.
 //   그 밖의 속성은 내가 넣은 것으로 보고 그대로 둔다(--clear-all 이면 지운다).
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 
 const KEEP = ['reader_format', 'exporter', 'source_start_hud_turn', 'source_end_hud_turn'];
-const DROP = /^(?:source_messages|source_joined_fragments|site_colors|dialogue_glyph_[a-z_]+|inline_unclosed_repaired|narration_unclosed_repaired|fences_unclosed_repaired|image_links_closed)$/;
+// 지우는 속성: 발췌기가 적던 점검용 숫자 + 그 전 변환기(converter_version: 2.12-plain-reader)가 적던 점검용 값.
+const DROP = new RegExp('^(?:' + [
+  'source_messages', 'source_joined_fragments', 'site_colors', 'dialogue_glyphs?_[a-z_]+', 'inline_unclosed_repaired',
+  'narration_unclosed_repaired', 'fences_unclosed_repaired', 'image_links_closed',
+  'source_format', 'source_file', 'converter_version', 'source_start_message', 'source_total_messages', 'narration_marks',
+  'images_removed', 'lore_blocks_removed', 'unclosed_narration_repaired', 'unclosed_code_fences_repaired',
+  'narration_dialogue_breaks_added', 'dialogue_names_bolded', 'pc_name', 'ai_turns', 'user_turns', 'ai_split_[a-z_]+', 'plain_[a-z_]+',
+].join('|') + ')$');
 const CLASS = { 'cracksafe-reader': 'wih-reader' };
 const mapClass = name => CLASS[name] || name.replace(/^cs-site-/, 'wih-site-');
+const READER_CLASS = /^(?:cracksafe-reader|wih-reader|cs-site-[a-z]+|wih-site-[a-z]+)$/;
 // 옛 파일 이름: 제목_방ID끝6자_구간_2026-12-12T12-03-04-393Z.md (구간에는 _ 가 없다). 시각은 UTC.
 const OLD_NAME = /^(.+)_([^_]{1,6})_([^_]+)_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?: \(\d+\))?\.md$/;
 const SKIP_DIRS = new Set(['.obsidian', '.trash', '.git', 'node_modules']);
@@ -46,6 +54,11 @@ function classesOf(entry) {
   return entry.lines.slice(1).map(l => /^\s*-\s*(.*)$/.exec(l)).filter(Boolean).map(m => clean(m[1])).filter(Boolean);
 }
 
+// 리더 노트: reader_format: plain-v1 이 있거나, cssclasses 에 리더 클래스가 있는 노트(머리에 cssclasses 만 있던 옛 노트).
+function isReader(byKey, classes) {
+  return /^plain-v1$/.test((byKey.get('reader_format')?.inline || '').replace(/^["']|["']$/g, '')) || classes.some(c => READER_CLASS.test(c));
+}
+
 // 노트 한 편의 새 글. 고칠 게 없으면 null.
 function migrateText(text, { clearAll = false } = {}) {
   const crlf = text.includes('\r\n');
@@ -53,9 +66,10 @@ function migrateText(text, { clearAll = false } = {}) {
   const front = splitFront(plain);
   if (!front) return null;
   const byKey = new Map(front.entries.filter(e => e.key).map(e => [e.key, e]));
-  if (!/^plain-v1$/.test((byKey.get('reader_format')?.inline || '').replace(/^["']|["']$/g, ''))) return null;
+  const old = classesOf(byKey.get('cssclasses'));
+  if (!isReader(byKey, old)) return null;
 
-  const classes = [...new Set(classesOf(byKey.get('cssclasses')).map(mapClass))];
+  const classes = [...new Set(old.map(mapClass))];
   if (!classes.includes('wih-reader')) classes.unshift('wih-reader');
   const out = ['cssclasses:', ...classes.map(c => '  - ' + c)];
   for (const key of KEEP) if (byKey.has(key)) out.push(...byKey.get(key).lines);
@@ -101,8 +115,10 @@ function plan(root, { rename = false, clearAll = false } = {}) {
   for (const file of notes(root)) {
     const text = fs.readFileSync(file, 'utf8');
     const fixed = migrateText(text, { clearAll });
-    const isReader = fixed !== null || /^---\r?\n[\s\S]*?^reader_format:\s*["']?plain-v1/m.test(text);
-    const target = rename && isReader ? newName(path.basename(file)) : null;
+    const front = fixed === null ? splitFront(text.replace(/\r\n/g, '\n')) : null;
+    const byKey = front ? new Map(front.entries.filter(e => e.key).map(e => [e.key, e])) : null;
+    const reader = fixed !== null || (!!byKey && isReader(byKey, classesOf(byKey.get('cssclasses'))));
+    const target = rename && reader ? newName(path.basename(file)) : null;
     const to = target ? path.join(path.dirname(file), freeName(path.dirname(file), target, taken)) : null;
     if (fixed !== null || to) changes.push({ file, text: fixed, to });
   }

@@ -29,8 +29,8 @@ node tools/migrate-notes.cjs "<노트 폴더>" --write            # 실제로 �
 node tools/migrate-notes.cjs "<노트 폴더>" --write --rename   # 파일 이름도 제목_YYYY-MM-DD_HH-mm.md 로 바꿉니다
 ```
 
-- 머리에 `reader_format: plain-v1`이 있는 노트(이 발췌기로 만든 노트)만 고칩니다. 하위 폴더도 봅니다. `.obsidian` 폴더 안은 건드리지 않습니다.
-- `cssclasses`는 `wih-reader` · `wih-site-<사이트>`로 바꾸고, `reader_format` · `exporter` · HUD 턴 범위만 남깁니다. 메시지 수 · 대사 글리프 · 보정 수 · 읽은 색은 지웁니다.
+- 머리에 `reader_format: plain-v1`이 있거나 `cssclasses`에 리더 클래스가 있는 노트만 고칩니다. 하위 폴더도 봅니다. `.obsidian` 폴더 안은 건드리지 않습니다.
+- `cssclasses`는 `wih-reader` · `wih-site-<사이트>`로 바꾸고, `reader_format` · `exporter` · HUD 턴 범위만 남깁니다. 메시지 수 · 대사 글리프 · 보정 수 · 읽은 색, 그 전 변환기(`converter_version`)가 적던 점검용 값은 지웁니다.
 - `tags` · `aliases`처럼 내가 넣은 속성은 그대로 둡니다. 이것까지 지우려면 `--clear-all`을 붙입니다.
 - `--rename`은 옛 이름(`제목_방ID_구간_시각.md`)에 든 시각을 내 컴퓨터 시각으로 바꿔 새 이름을 만듭니다. 같은 분이 겹치면 ` (1)`을 붙입니다. 이름을 바꾸면 그 노트를 가리키던 `[[링크]]`가 끊길 수 있습니다.
 - `--write`로 고친 노트의 원본은 노트 폴더 안 `.wih-backup-<시각>/`에 같은 경로로 보관합니다. 결과를 확인한 뒤 지워도 됩니다.
