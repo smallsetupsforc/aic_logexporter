@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.2
+// @version      1.12.3
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.2';
+  const EXPORTER = 'crack-turn-export 1.12.3';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -797,22 +797,27 @@
 
     const switches = seq.slice(1).filter((s, i) => s.kind !== seq[i].kind);
     const switchTurns = switches.map(s => s.turn).filter(Number.isInteger);
+    // 머리 속성은 리더 · 이어 뽑기에 쓰는 것만: 스니펫 클래스, 형식, 만든 판, HUD 턴 범위.
+    // 점검용 숫자(메시지 수 · 대사 글리프 · 보정 수 · 읽은 색)는 opts.diagnostics 일 때만 — 같은 숫자는 stats 와 저장 뒤 상태줄에도 있다.
     const front = ['---', 'cssclasses:', '  - wih-reader', ...(keepStars ? ['  - wih-site-' + opts.site] : []), 'reader_format: plain-v1',
-      'exporter: ' + EXPORTER, 'source_messages: ' + sourceMessages];
-    const live = keepStars ? siteColors(opts.site, opts.colors)?.live : null;
-    if (live) front.push('site_colors: "' + COLOR_KEYS.filter(key => live[key]).map(key => key + ' ' + live[key]).join(', ') + '"');
-    if (sourceMessages > rows.length) front.push('source_joined_fragments: ' + (sourceMessages - rows.length));
+      'exporter: ' + EXPORTER];
     if (firstTurn !== null) front.push('source_start_hud_turn: ' + firstTurn, 'source_end_hud_turn: ' + lastTurn);
-    front.push('dialogue_glyph_fullwidth: ' + total.fullwidth, 'dialogue_glyph_ascii: ' + total.ascii,
-      'dialogue_glyph_boxdraw: ' + total.boxdraw, 'dialogue_glyph_switch_points: ' + switches.length);
-    for (const glyph of glyphKeys.slice(3)) {
-      if (total[glyph]) front.push('dialogue_glyph_' + glyph + ': ' + total[glyph]);
+    if (opts.diagnostics) {
+      front.push('source_messages: ' + sourceMessages);
+      const live = keepStars ? siteColors(opts.site, opts.colors)?.live : null;
+      if (live) front.push('site_colors: "' + COLOR_KEYS.filter(key => live[key]).map(key => key + ' ' + live[key]).join(', ') + '"');
+      if (sourceMessages > rows.length) front.push('source_joined_fragments: ' + (sourceMessages - rows.length));
+      front.push('dialogue_glyph_fullwidth: ' + total.fullwidth, 'dialogue_glyph_ascii: ' + total.ascii,
+        'dialogue_glyph_boxdraw: ' + total.boxdraw, 'dialogue_glyph_switch_points: ' + switches.length);
+      for (const glyph of glyphKeys.slice(3)) {
+        if (total[glyph]) front.push('dialogue_glyph_' + glyph + ': ' + total[glyph]);
+      }
+      if (switchTurns.length) front.push('dialogue_glyph_switch_turns: [' + switchTurns.join(', ') + ']');
+      if (total.repaired) front.push('inline_unclosed_repaired: ' + total.repaired);
+      if (total.narration) front.push('narration_unclosed_repaired: ' + total.narration);
+      if (total.fences) front.push('fences_unclosed_repaired: ' + total.fences);
+      if (total.images) front.push('image_links_closed: ' + total.images);
     }
-    if (switchTurns.length) front.push('dialogue_glyph_switch_turns: [' + switchTurns.join(', ') + ']');
-    if (total.repaired) front.push('inline_unclosed_repaired: ' + total.repaired);
-    if (total.narration) front.push('narration_unclosed_repaired: ' + total.narration);
-    if (total.fences) front.push('fences_unclosed_repaired: ' + total.fences);
-    if (total.images) front.push('image_links_closed: ' + total.images);
     front.push('---');
 
     if (stats) Object.assign(stats, total, { switches: switches.length, switchTurns, firstTurn, lastTurn, sourceMessages });
@@ -1163,6 +1168,16 @@ ${transcript}
     if (format === 'md') return readerMarkdown(rows, title, matchHUD, stats, repair, { ...opts, lang });
     if (format === 'html') return readerHtml(rows, title, matchHUD, characterName, lang, opts);
     return readerText(rows, matchHUD, repair, characterName, lang);
+  }
+
+  // 저장 파일 이름: 제목_YYYY-MM-DD_HH-mm.확장자 (내 컴퓨터 시각, 분까지).
+  //   제목에서 파일 이름에 못 쓰는 글자는 _ 로, 65자까지, 끝의 점 · 빈칸은 뗀다(윈도우).
+  //   같은 분에 또 저장하면 브라우저가 " (1)" 을 붙인다 — 리더는 /^(.+)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})(?: \(\d+\))?\.(md|html|txt)$/ 로 읽는다.
+  function saveName(title, format, when = new Date()) {
+    const name = String(title).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65).replace(/[. ]+$/, '') || '_';
+    const two = n => String(n).padStart(2, '0');
+    const stamp = when.getFullYear() + '-' + two(when.getMonth() + 1) + '-' + two(when.getDate()) + '_' + two(when.getHours()) + '-' + two(when.getMinutes());
+    return name + '_' + stamp + '.' + format;
   }
 
   // 저장 뒤 상태줄. 무엇이 정리됐는지 숫자로 보여야 조용히 틀어지는 일이 없다.
@@ -1889,6 +1904,8 @@ ${transcript}
   const switches = (prefix, labels) =>
     Object.fromEntries(Object.keys(labels).map(key => [key, $('#' + prefix + '-' + key).checked]));
   const widgetsOff = () => !!$('#clean-widgets')?.checked;
+  // 점검용 숫자를 MD 머리에 다시 적는 숨은 스위치 (화면 설정 없음). 콘솔에서 localStorage.setItem('chirona.turnExport.diagnostics', '1')
+  const diagnosticsOn = () => { try { return localStorage.getItem('chirona.turnExport.diagnostics') === '1'; } catch { return false; } };
   const chosenFormat = () => ui.querySelector('input[name="format"]:checked')?.value || 'md';
   ui.querySelectorAll('input[name="format"]').forEach(input => {
     input.addEventListener('change', () => {
@@ -2602,12 +2619,10 @@ ${JSX_REACT}
 
   async function download(rows, format, range, matchHUD, repair, characterName) {
     const title = exportTitle();
-    const name = title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65);
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const mime = { md:'text/markdown', html:'text/html', txt:'text/plain' }[format];
     const stats = {};
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
-    const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(),
+    const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(), diagnostics: diagnosticsOn(),
       jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
     if ((format === 'html' || format === 'md') && opts.jsx && opts.widgets) {
       const tags = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx').map(w => w.tag));
@@ -2616,7 +2631,7 @@ ${JSX_REACT}
     const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang, opts)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
     a.href = url;
-    a.download = [name, room.slice(-6), range, stamp].join('_') + '.' + format;
+    a.download = saveName(title, format);
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return stats;
