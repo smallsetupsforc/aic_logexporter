@@ -13,7 +13,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -117,7 +117,8 @@ async function test() {
   assert.equal(stitchedImage[0].sourceCount, 2);
   assert.match(stitchedImage[0].body, /!\[\]\(https:\/\/example\.com\/assets\/a\.png\)/);
   assert.equal(stitchedImage[0].body.split(hidden).length, 2);
-  assert.match(render(stitchedImage), /source_messages: 2\nsource_joined_fragments: 1/);
+  assert.match(api.readerMarkdown(stitchedImage, '테스트용', null, undefined, allRepairs, { diagnostics: true }), /source_messages: 2\nsource_joined_fragments: 1/);
+  assert.ok(!/source_messages|source_joined|dialogue_glyph/.test(render(stitchedImage)), '점검용 숫자는 기본으로 머리에 안 씀');
   assert.ok(!api.cleanBody(stitchedImage[0].body, { images: true }).includes('example.com'));
   assert.ok(!api.cleanBody('![](https://example.com/a.png', { images: true }).includes('example.com'));
   assert.equal(api.joinBrokenRows(sameImage, noRepairs, null).length, 2);
@@ -448,7 +449,7 @@ async function plaitoon() {
   assert.equal(api.sceneLine('** └ 북쪽 등대 관리실 | 세라, 도윤**'), '└ 북쪽 등대 관리실 | 세라, 도윤');
   assert.equal(api.sceneLine('└ 바닷바람｜오늘 파도 높대요'), null, '굵지 않은 └ 줄은 게시판 댓글');
   assert.equal(api.sceneLine('**└ 장소만**'), null, '구분자 없으면 손대지 않는다');
-  const md = api.readerMarkdown([aiRow], '등대', null, {}, allRepairs);
+  const md = api.readerMarkdown([aiRow], '등대', null, {}, allRepairs, { diagnostics: true });
   assert.match(md, /^\*\*└ 북쪽 등대 관리실 \| 세라, 도윤\*\*$/m);
   assert.match(md, /^\*\*유저\*\*｜"괜찮아, 내가 할게\."$/m);
   assert.match(md, /^└ 바닷바람｜오늘 파도 높대요$/m);
@@ -538,10 +539,10 @@ async function teapot() {
   assert.ok(!/\| 항목/.test(api.readerMarkdown(pair, '등대', null, {}, allRepairs, { widgets: false })), '위젯 빼기');
   // 사이트 색: 지문 별표를 남기고 cssclass 를 단다(크랙 MD 는 그대로)
   const siteMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'en', { site: 'teapot' });
-  assert.match(siteMd, /^cssclasses:\n {2}- cracksafe-reader\n {2}- cs-site-teapot$/m);
+  assert.match(siteMd, /^cssclasses:\n {2}- wih-reader\n {2}- wih-site-teapot$/m);
   assert.match(siteMd, /^\*등대의 불이 3번째로 깜박였다\.\*$/m, '지문 별표 남김');
   assert.match(siteMd, /^\| Turn \| 3 \|$/m, '표 머리글은 고른 언어');
-  assert.ok(!/cs-site|^\*등대/m.test(md));
+  assert.ok(!/wih-site|^\*등대/m.test(md));
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(html, /<p><img src="https:\/\/cdn\.example\/o\/scene%2F7\.webp\?alt=media&amp;token=fake-0000"[^>]*><\/p>/);
   assert.ok(!/<figcaption>/.test(html));
@@ -553,7 +554,7 @@ async function teapot() {
   assert.match(live, /<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="StatusBar" data-tag="&lt;StatusBar turnNumber=&quot;3&quot;/);
   assert.match(live, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;table class=&quot;widget-props&quot;/);
   assert.match(live, /script-src 'unsafe-inline' 'unsafe-eval' https:\/\/unpkg\.com/);
-  assert.match(live, /<script type="application\/json" id="cs-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
+  assert.match(live, /<script type="application\/json" id="wih-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
   assert.match(live, /@media\(prefers-color-scheme:dark\)\{\.assistant \.msg-content\{color:#d4d4af\}/, '사이트 색');
   assert.match(live, /<p class="widget-note">위젯은 저장한 때의 모습입니다\./);
   assert.equal(source.split("presets: [['typescript', { isTSX: true, allExtensions: true }], 'react']").length, 3, 'TypeScript 위젯 코드도 컴파일(저장본 · 미리 그리기 둘 다)');
@@ -574,9 +575,21 @@ async function teapot() {
   assert.equal(api.shadeColor('#1a1a1a'), '#1a1a1a', '이미 어두우면 그대로');
   const mineHtml = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', colors: mine });
   assert.match(mineHtml, /@media\(prefers-color-scheme:dark\)\{\.assistant \.msg-content\{color:#00ff88\}\.assistant \.msg-content em\{color:#ffffffcc\}\.user \.msg-content\{color:#d4d4af\}/);
-  const mineMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', colors: mine });
+  const mineMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', colors: mine, diagnostics: true });
   assert.match(mineMd, /^site_colors: "dialogue #00ff88, narration #ffffffcc"$/m, 'MD 머리에 읽은 색을 남긴다');
   assert.ok(!/site_colors/.test(md), '읽은 색이 없으면 없음');
+  const plainMd = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', colors: mine });
+  assert.match(plainMd, /^---\ncssclasses:\n {2}- wih-reader\n {2}- wih-site-teapot\nreader_format: plain-v1\nexporter: crack-turn-export [\d.]+\n---\n/,
+    '머리 속성은 리더에 쓰는 것만: cssclasses · 형식 · 판 · HUD 턴 범위');
+  assert.match(api.readerMarkdown([{ role: 'AI', body: '본문', turn: 7 }, { role: 'AI', body: '본문', turn: 9 }], '등대', null, {}, allRepairs),
+    /\nexporter: [^\n]+\nsource_start_hud_turn: 7\nsource_end_hud_turn: 9\n---\n/, 'HUD 턴 범위는 남김 (이어 뽑기)');
+  // 파일 이름: 제목_YYYY-MM-DD_HH-mm.확장자 (내 시각, 분까지)
+  const when = new Date(2026, 11, 4, 9, 5, 59);
+  assert.equal(api.saveName('등대 지기', 'md', when), '등대 지기_2026-12-04_09-05.md');
+  assert.equal(api.saveName('a/b:c*d?. ', 'html', when), 'a_b_c_d__2026-12-04_09-05.html', '못 쓰는 글자는 _, 끝 점 · 빈칸은 뗌');
+  assert.equal(api.saveName('가'.repeat(80), 'txt', when), '가'.repeat(65) + '_2026-12-04_09-05.txt');
+  const NAME = /^(.+)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})(?: \(\d+\))?\.(md|html|txt)$/;
+  assert.deepEqual([...NAME.exec('밤_바다_2026-12-04_09-05 (1).md')].slice(1), ['밤_바다', '2026-12-04', '09', '05', 'md'], '제목 속 _ · 브라우저 번호도 읽힘');
 
   // 지문 안 굵게(*… **굵게** …*): 닫는 * 를 ** 의 첫 글자로 잘못 잡지 않는다
   const nested = api.serialize([{ role: 'AI', body: '*별명은 **관리청의 재앙.** 검은 장갑.*\n\n*a* 와 *b*' }], 'html', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot' });
@@ -712,7 +725,7 @@ async function caveduck() {
   const pair = rows.slice(4);
   const md = api.serialize(pair, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'caveduck' });
   assert.match(md, /^!\[미소\]\(https:\/\/cdn\.example\/expr\/sera-smile\.webp\)$/m);
-  assert.match(md, /^ {2}- cs-site-caveduck$/m);
+  assert.match(md, /^ {2}- wih-site-caveduck$/m);
   assert.match(md, /^\*세라가 고개를 끄덕였다\.\*$/m, '지문 별표 남김');
   assert.match(md, /"알았어요\."\n\n\| 항목 \| 내용 \|\n\|---\|---\|\n\| 날씨 \| 🌫️안개 \|\n\| 장소 \| 북쪽 등대 \|\n$/);
   const html = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'caveduck' });
