@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.3
+// @version      1.12.4
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.3';
+  const EXPORTER = 'crack-turn-export 1.12.4';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -1784,75 +1784,75 @@ ${transcript}
   ui.innerHTML = `<style>
     :host([hidden]){display:none}
     :host{all:initial;position:fixed;left:12px;bottom:16vh;z-index:2147483600;
-      --bg:#fff;--bg2:#f4f3f8;--chip:#fff;--line:#e4e1ec;--text:#211f2b;--muted:#706b82;
-      --accent:#6c5ce7;--accent-ink:#fff;--accent-soft:#efecfd;--ring:#6c5ce766;
-      --shadow:0 14px 36px rgba(26,20,52,.18),0 2px 6px rgba(26,20,52,.08);
-      color:var(--text);font:14px/1.45 system-ui,-apple-system,"Pretendard","Noto Sans KR",sans-serif}
-    :host([data-theme="dark"]){--bg:#1e1d26;--bg2:#272632;--chip:#3a3848;--line:#393748;--text:#ecebf4;--muted:#a29eb6;
-      --accent:#a193ff;--accent-ink:#171520;--accent-soft:#2e2a45;--ring:#a193ff66;
-      --shadow:0 14px 36px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35)}
+      --le-bg:#fff;--le-bg2:#f4f3f8;--le-chip:#fff;--le-line:#e4e1ec;--le-text:#211f2b;--le-muted:#706b82;
+      --le-accent:#6c5ce7;--le-accent-ink:#fff;--le-accent-soft:#efecfd;--le-ring:#6c5ce766;
+      --le-shadow:0 14px 36px rgba(26,20,52,.18),0 2px 6px rgba(26,20,52,.08);
+      color:var(--le-text);font:14px/1.45 system-ui,-apple-system,"Pretendard","Noto Sans KR",sans-serif}
+    :host([data-theme="dark"]){--le-bg:#1e1d26;--le-bg2:#272632;--le-chip:#3a3848;--le-line:#393748;--le-text:#ecebf4;--le-muted:#a29eb6;
+      --le-accent:#a193ff;--le-accent-ink:#171520;--le-accent-soft:#2e2a45;--le-ring:#a193ff66;
+      --le-shadow:0 14px 36px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35)}
     *{box-sizing:border-box}
     section{position:relative;width:min(316px,92vw);max-height:calc(100dvh - 20px);overflow:auto;padding:12px 12px 10px;
-      border:1px solid var(--line);border-radius:16px;background:var(--bg);box-shadow:var(--shadow);scrollbar-width:thin}
+      border:1px solid var(--le-line);border-radius:16px;background:var(--le-bg);box-shadow:var(--le-shadow);scrollbar-width:thin}
     section::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:16px 16px 0 0;background:transparent}
-    section.busy::before{background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:50% 100%;
+    section.busy::before{background:linear-gradient(90deg,transparent,var(--le-accent),transparent);background-size:50% 100%;
       background-repeat:no-repeat;animation:slide 1.1s linear infinite}
     @keyframes slide{from{background-position:-50% 0}to{background-position:150% 0}}
-    @media (prefers-reduced-motion:reduce){section.busy::before{animation:none;background:var(--accent)}}
+    @media (prefers-reduced-motion:reduce){section.busy::before{animation:none;background:var(--le-accent)}}
     header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-4px -4px 10px 0}
     header b{flex:1;min-width:0}
-    select#lang{height:28px;max-width:112px;padding:0 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px;color:var(--muted)}
+    select#lang{height:28px;max-width:112px;padding:0 4px;border:1px solid var(--le-line);border-radius:8px;background:var(--le-bg);font-size:12px;color:var(--le-muted)}
     header b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:-.01em}
-    header b svg{color:var(--accent)}
+    header b svg{color:var(--le-accent)}
     button,input,select{font:inherit;color:inherit}
-    button{cursor:pointer;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);
+    button{cursor:pointer;min-height:34px;padding:0 12px;border:1px solid var(--le-line);border-radius:10px;background:var(--le-bg);
       font-weight:600;transition:background .15s,border-color .15s,transform .05s}
-    button:hover:not(:disabled){background:var(--bg2)}
+    button:hover:not(:disabled){background:var(--le-bg2)}
     button:active:not(:disabled){transform:translateY(1px)}
     button:disabled{opacity:.45;cursor:default}
-    button.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
-    button.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+    button.primary{background:var(--le-accent);border-color:transparent;color:var(--le-accent-ink)}
+    button.primary:hover:not(:disabled){background:var(--le-accent);filter:brightness(1.08)}
     button.wide{width:100%}
-    .row>button:not(:disabled){color:var(--accent);border-color:var(--accent)}
-    .row>button:not(:disabled):hover{background:var(--accent-soft)}
-    button.icon{width:32px;min-height:32px;padding:0;display:grid;place-items:center;border-color:transparent;color:var(--muted)}
-    :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
-    .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+    .row>button:not(:disabled){color:var(--le-accent);border-color:var(--le-accent)}
+    .row>button:not(:disabled):hover{background:var(--le-accent-soft)}
+    button.icon{width:32px;min-height:32px;padding:0;display:grid;place-items:center;border-color:transparent;color:var(--le-muted)}
+    :focus-visible{outline:2px solid var(--le-ring);outline-offset:2px}
+    .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;border:1px solid var(--le-line);border-radius:12px;background:var(--le-bg2)}
     .seg label{position:relative;display:block;cursor:pointer}
     .seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-    .seg span{display:block;padding:5px 0;border-radius:9px;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted);transition:background .15s,color .15s}
-    .seg input:checked+span{background:var(--chip);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
-    .seg input:focus-visible+span{outline:2px solid var(--ring)}
+    .seg span{display:block;padding:5px 0;border-radius:9px;text-align:center;font-size:12.5px;font-weight:700;color:var(--le-muted);transition:background .15s,color .15s}
+    .seg input:checked+span{background:var(--le-chip);color:var(--le-text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+    .seg input:focus-visible+span{outline:2px solid var(--le-ring)}
     .primary.wide{margin-top:10px}
     .group{margin-top:12px}
-    .group h3{margin:0 0 5px;font-size:11px;font-weight:700;color:var(--muted)}
+    .group h3{margin:0 0 5px;font-size:11px;font-weight:700;color:var(--le-muted)}
     .row{display:flex;align-items:stretch;gap:6px}
-    .anchor{flex:1;min-width:0;margin:0;padding:7px 10px;border-radius:10px;background:var(--bg2);font-size:12.5px;line-height:1.4;color:var(--muted);
+    .anchor{flex:1;min-width:0;margin:0;padding:7px 10px;border-radius:10px;background:var(--le-bg2);font-size:12.5px;line-height:1.4;color:var(--le-muted);
       overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;align-self:center}
-    .anchor.set{background:var(--accent-soft);color:var(--text)}
-    .field{display:flex;align-items:center;gap:7px;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:text}
-    .field:focus-within{outline:2px solid var(--ring);outline-offset:1px}
-    .field span{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
-    .field input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;outline:none;font-size:14px;color:var(--text)}
+    .anchor.set{background:var(--le-accent-soft);color:var(--le-text)}
+    .field{display:flex;align-items:center;gap:7px;min-width:0;height:34px;padding:0 10px;border:1px solid var(--le-line);border-radius:10px;background:var(--le-bg);cursor:text}
+    .field:focus-within{outline:2px solid var(--le-ring);outline-offset:1px}
+    .field span{font-size:11px;font-weight:700;color:var(--le-muted);white-space:nowrap}
+    .field input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;outline:none;font-size:14px;color:var(--le-text)}
     .field.grow{flex:1}.field.turn{width:auto;flex:none}.field.turn input{width:2.6em;flex:none}
     #html-options{margin-top:.55rem}
-    input[type=search]{width:100%;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);
-      border-radius:10px;background:var(--bg);color:var(--text);font-size:14px}
-    input::placeholder{color:var(--muted);opacity:.7}
-    details{margin-top:8px;border-top:1px solid var(--line);padding-top:4px}
+    input[type=search]{width:100%;min-width:0;height:34px;padding:0 10px;border:1px solid var(--le-line);
+      border-radius:10px;background:var(--le-bg);color:var(--le-text);font-size:14px}
+    input::placeholder{color:var(--le-muted);opacity:.7}
+    details{margin-top:8px;border-top:1px solid var(--le-line);padding-top:4px}
     details+details{margin-top:0}
-    summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted);padding:5px 0}
+    summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--le-muted);padding:5px 0}
     summary::-webkit-details-marker{display:none}
     summary::before{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
       transform:rotate(-45deg);transition:transform .15s;margin:0 3px 0 1px}
     details[open] summary::before{transform:rotate(45deg)}
-    summary:hover{color:var(--text)}
+    summary:hover{color:var(--le-text)}
     details input[type=search]{margin-top:6px}
-    select#choices{width:100%;margin-top:6px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px}
+    select#choices{width:100%;margin-top:6px;padding:4px;border:1px solid var(--le-line);border-radius:10px;background:var(--le-bg);font-size:13px}
     .switches label{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:12.5px;cursor:pointer}
-    .switches input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
-    #status{display:block;margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--bg2);font-size:12px;line-height:1.55;
-      color:var(--muted);white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    .switches input{margin:0;width:16px;height:16px;accent-color:var(--le-accent)}
+    #status{display:block;margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--le-bg2);font-size:12px;line-height:1.55;
+      color:var(--le-muted);white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     #status:empty{display:none}
     @media (pointer:coarse){.field input,input[type=search]{font-size:16px}button,.field{min-height:40px;height:auto}}
   </style>

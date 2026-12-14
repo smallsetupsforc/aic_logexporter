@@ -27,7 +27,7 @@ If you installed from a local file, install once from the link above so that Tam
 | HTML | A standalone HTML file that switches between novel and chat layouts |
 | TXT | Text you can paste straight into the source box of [Mongmongup](https://sung-undarum.github.io/Mongmongup/) (a Korean excerpt-image maker) |
 
-Files are named `title_YYYY-MM-DD_HH-mm.md` (your computer’s local time, to the minute). If you save again in the same minute, the browser adds ` (1)`. The MD header keeps only what the reader uses: `cssclasses`, `reader_format`, `exporter` and the HUD turn range (`source_start_hud_turn` · `source_end_hud_turn`).
+Files are named `title_YYYY-MM-DD_HH-mm.md` (your computer’s local time, to the minute). If you save again in the same minute, the browser adds ` (1)`. The MD header keeps only what the reader uses: `cssclasses`, `reader_format`, `exporter` and the HUD turn range (`source_start_hud_turn` · `source_end_hud_turn`). Notes saved before 1.12.3 can be updated in one go with `node tools/migrate-notes.cjs "<notes folder>"` (preview first, then `--write`; see the [Obsidian guide](./obsidian/README.md), in Korean).
 
 TXT follows the line-by-line rules Mongmongup reads with. It leaves out header lines such as `[AI · #3]`, the HUD line, closed code blocks (status windows) and `>` quote marks. Dialogue lines become `Name｜"line"`, and `*narration*` asterisks are removed (Mongmongup reads everything outside asterisks as dialogue once it sees only three of them). In your own messages, lines that start with a quote get **My character** (blank = `User`) in front, so they read as your lines. A name that doesn't fit Mongmongup's name rules (14 characters, at most two words, no punctuation) falls back to `User`.
 
