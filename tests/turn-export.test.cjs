@@ -13,7 +13,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, teapotSplit, teapotCommand, teapotNames, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -525,7 +525,8 @@ async function teapot() {
   assert.equal(widget.name, 'StatusBar');
   assert.ok(widget.tag.startsWith('<StatusBar turnNumber="3"') && widget.tag.endsWith('/>'));
   assert.deepEqual({ ...widget.fields }, { turn: '3', place: '북쪽 등대' });
-  assert.equal(widget.props.moonBrightness, '4', '{숫자} 속성');
+  assert.equal(widget.props.moonBrightness, 4, '{숫자} 속성은 숫자(티팟 화면과 같다)');
+  assert.equal(widget.props.turnNumber, 3, '"3" 도 숫자');
   assert.equal(rows[5].widgets, undefined, '유저 메시지엔 위젯 없음');
 
   // 저장 형식: 화자 줄 · 번역 줄 · 그림 단락, 위젯은 네 칸 표(MD) · 값 표나 iframe(HTML)
@@ -551,7 +552,8 @@ async function teapot() {
   assert.ok(!/widget/.test(api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { widgets: false })), '위젯 빼기');
   const jsx = { components: [{ name: 'StatusBar', code: 'function StatusBar(){return <b>x</b>}</script>' }], frame: inner => '<!doctype html><body>' + inner + '</body>', script: '/*page*/', scripts: '<script src="https://unpkg.com/x.js"></script>' };
   const live = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx });
-  assert.match(live, /<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="StatusBar" data-tag="&lt;StatusBar turnNumber=&quot;3&quot;/);
+  assert.match(live, /<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="StatusBar" data-widget="\{&quot;name&quot;:&quot;StatusBar&quot;,&quot;props&quot;:\{&quot;turnNumber&quot;:3,/);
+  assert.ok(!/data-height/.test(live), '그린 그림이 없으면 높이도 없음');
   assert.match(live, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;table class=&quot;widget-props&quot;/);
   assert.match(live, /script-src 'unsafe-inline' 'unsafe-eval' https:\/\/unpkg\.com/);
   assert.match(live, /<script type="application\/json" id="wih-jsx">\[\{"name":"StatusBar","code":"function StatusBar\(\)\{return \\u003cb>x\\u003c\/b>\}\\u003c\/script>"\}\]<\/script>/, '코드 속 </script 는 끊지 않는다');
@@ -615,6 +617,8 @@ async function teapot() {
   const drawn = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([[widget.tag, '<div style="color:red">그린 위젯</div>']]) } });
   assert.match(drawn, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;div style=&quot;color:red&quot;&gt;그린 위젯&lt;\/div&gt;&lt;\/body&gt;"/);
   assert.ok(!/srcdoc="[^"]*widget-props/.test(drawn), '그림이 있으면 값 표 없음');
+  const tall = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([[widget.tag, { html: '<div>그린 위젯</div>', text: '', height: 412 }]]) } });
+  assert.match(tall, /data-height="412" style="block-size:412px" srcdoc=/, '그린 높이를 틀에 적어 둔다(스크립트 없이 봐도 안 잘리게)');
   const missed = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([['<Other />', 'x']]) } });
   assert.match(missed, /srcdoc="[^"]*widget-props/, '그 태그의 그림이 없으면 값 표');
   // 지금 꼴 { html, text }: HTML 은 html, MD 는 표에 안 잡히는 위젯(게시판)만 그린 글을 접힌 칸으로
@@ -632,10 +636,74 @@ async function teapot() {
   assert.ok(!/\[!widget\]/.test(api.serialize(boardRows, 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot', jsx })), '그린 글이 없으면 없음');
   const boardHtml = api.serialize(boardRows, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: boardDrawn } });
   assert.ok(boardHtml.includes('&lt;div&gt;게시판 그림&lt;/div&gt;') && boardHtml.includes('&lt;div&gt;상태 그림&lt;/div&gt;'), '{ html } 을 iframe 에');
+  await teapotSite();
   const txt = api.serialize(pair, 'txt', '등대', null, {}, allRepairs, '도하', 'ko');
   assert.match(txt, /^아니, 그다지\.\.\.$/m, '따옴표 없는 유저 입력은 크랙과 같이 그대로');
   assert.match(txt, /^세라｜"Late again\."\n\(번역 3\)$/m);
   assert.ok(!/turnNumber|\*/.test(txt), 'TXT엔 상태창 · 별표 없음');
+}
+
+// 티팟 화면 규칙(사이트 스크립트에서 옮긴 것): 위젯 값 해석 · 태그 세 꼴 · {user} 자리 · 명령어. 값은 꾸며 낸 것.
+async function teapotSite() {
+  const names = new Set(['Board', 'Status', 'Card']);
+  const ctx = { names };
+  const one = (text, c = ctx) => api.teapotWidgets(text, c)[0];
+  // 따옴표 안 JSON 은 배열 · 객체로 (게시판 posts='[…]' 가 빈 게시판이 되던 것)
+  const board = one(`<Board posts='[{"title": "물 끊김", "comments": [{"nick": "익명1", "text": "나도"}]}, {"title": "둘째"}]' index={18} />`);
+  assert.equal(board.name, 'Board');
+  assert.ok(Array.isArray(board.props.posts) && board.props.posts.length === 2, JSON.stringify(board.props));
+  assert.equal(board.props.posts[0].comments[0].nick, '익명1');
+  assert.equal(board.props.index, 18);
+  // 너그러운 JSON: 작은따옴표 · 따옴표 없는 키 · 끝 쉼표 · 주석
+  assert.deepEqual(JSON.parse(JSON.stringify(one("<Status list={[{a: 'x', b: 2,}, /* 메모 */ {a: \"it's\"},]} />").props.list)), [{ a: 'x', b: 2 }, { a: "it's" }]);
+  // 겹친 중괄호 · 속성 안의 > · 참거짓 · 따옴표 없는 값
+  const status = one('<Status data={{"hp": {"now": 3}}} note="a > b" on="true" off="false" mode=fast big={1.5} />');
+  assert.equal(status.props.data.hp.now, 3);
+  assert.equal(status.props.note, 'a > b');
+  assert.equal(status.props.on, true);
+  assert.equal(status.props.off, false);
+  assert.equal(status.props.mode, 'fast');
+  assert.equal(status.props.big, 1.5);
+  // 영어 축약은 작은따옴표 글을 끝내지 않는다
+  assert.equal(one("<Status line='I don't know' n='2' />").props.line, "I don't know");
+  // 따옴표 안 글이 [ 로 시작해도 JSON 이 아니면 글자 그대로
+  assert.equal(one('<Status device="[인사과] 명령서 수신" />').props.device, '[인사과] 명령서 수신');
+  // 태그 세 꼴: 스스로 닫음 · 닫는 태그 따로 · {{jsx::이름|{값}}}
+  assert.equal(one('<Card title="x">안쪽 글</Card>').props.title, 'x');
+  assert.equal(api.teapotBody('앞\n<Card title="x">안쪽 글</Card>\n뒤', ctx), '앞\n\n\n뒤'.replace('\n\n\n', '\n\n'), '닫는 태그까지 통째로 뺀다');
+  const inline = one('지문 {{jsx::Card|{"title": "인라인", "n": 2}}} 끝');
+  assert.equal(inline.name, 'Card');
+  assert.equal(inline.props.n, 2);
+  assert.equal(api.teapotBody('지문 {{jsx::Card|{"title": "인라인"}}} 끝', ctx), '지문 끝');
+  // 이름을 알면 등록된 위젯만: 본문에 쓴 다른 태그는 글로 남는다
+  assert.equal(api.teapotWidgets('<Note>메모</Note> <Board posts="[]" />', ctx).length, 1);
+  assert.match(api.teapotBody('<Note>메모</Note> 본문', ctx), /^<Note>메모<\/Note> 본문$/);
+  // 이름을 모르면 예전처럼 대문자로 시작하는 스스로 닫는 태그만
+  assert.equal(api.teapotWidgets('<Note>메모</Note> <Board a="1" />').length, 1);
+  assert.match(api.teapotBody('<Note>메모</Note> 본문'), /<Note>메모<\/Note> 본문/);
+  // 위젯 값 속 {{img::}}: 글과 섞이면 빼고, 값 전체면 주소
+  const pic = one('<Card title="사진 {{img::https://cdn.example/a.webp}} 봄" cover="{{img::https://cdn.example/b.webp}}" bad="{{img::이름}}" />');
+  assert.equal(pic.props.title, '사진 봄');
+  assert.equal(pic.props.cover, 'https://cdn.example/b.webp');
+  assert.equal(pic.props.bad, '');
+  // CRLF 줄바꿈이어도 같은 결과
+  assert.equal(one('<Board\r\n  posts=\'[{"title": "a"}]\'\r\n/>').props.posts[0].title, 'a');
+
+  // 이름 자리: {user} · {{user}} → 페르소나, {char} · {{char}} → 캐릭터. 이름을 모르면 그대로
+  assert.equal(api.teapotNames('신규 사수 {user}. {{user}} 와 {char}', '박가연', '송·피'), '신규 사수 박가연. 박가연 와 송·피');
+  assert.equal(api.teapotNames('{user} 그대로', '', ''), '{user} 그대로');
+  // 명령어: 화면처럼 /이름 (숨은 지시문은 빠진다), 나머지 글은 뒤에
+  assert.equal(api.teapotCommand('⟦cmd:속마음⟧\nOOC: 숨은 지시문\n⟦/cmd⟧\n유저 캐릭터에 대한 호감도.\n\n*억울한 얼굴.*'), '/속마음 유저 캐릭터에 대한 호감도.\n\n*억울한 얼굴.*');
+  assert.equal(api.teapotCommand('⟦cmd:커뮤⟧\n\n⟦/cmd⟧'), '/커뮤');
+  assert.equal(api.teapotCommand('⟦cmd:일기⟧\r\n지시\r\n⟦/cmd⟧'), '/일기', 'CRLF');
+  assert.equal(api.teapotCommand('그냥 ⟦cmd:x⟧ 글'), '그냥 ⟦cmd:x⟧ 글', '꼴이 아니면 그대로');
+  // teapotRows 에서 한꺼번에: 인사말 · 답 · 위젯 값의 {user}, 유저 명령어
+  const meta = { oc_id: 'oc', oc_name: '송·피', start_setting_idx: 0, start_setting: { start_message: '*신규 사수 {user}.*\n\n<Board posts=\'[{"title": "{user} 목격"}]\' />' } };
+  const rows = api.teapotRows({ messages: [{ id: 't1', index: 1, user_chat: '⟦cmd:커뮤⟧\n지시\n⟦/cmd⟧', selected_response: { response: '<Status who="{{user}}" />' } }], next_before_index: null },
+    meta, { names, user: '박가연' }).messages;
+  assert.deepEqual(Array.from(rows, r => r.content), ['', '/커뮤', '*신규 사수 박가연.*']);
+  assert.equal(rows[0].widgets[0].props.who, '박가연');
+  assert.equal(rows[2].widgets[0].props.posts[0].title, '박가연 목격');
 }
 
 // 케이브덕. 꾸며 낸 대화 — 응답 꼴(chat 하나 = query + answer 언어별 글, 최신 먼저, has_next 커서)만 실물과 같다.
