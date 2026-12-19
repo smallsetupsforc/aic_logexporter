@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.4
+// @version      1.12.5
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.4';
+  const EXPORTER = 'crack-turn-export 1.12.5';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -1939,10 +1939,12 @@ ${transcript}
   dock.innerHTML = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--icon_secondary,currentColor)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg><span class="whitespace-nowrap overflow-hidden text-ellipsis typo-text-sm_leading-none_medium"></span>`;
   const plus = document.createElement('button');
   plus.type = 'button';
-  // 입력창 버튼 줄의 그림 크기에 맞춘 ψ. 새 사이트에선 옆 그림보다 살짝 흐린 회색, 크랙은 옆 그림 색 그대로.
-  const psi = size => '<span aria-hidden="true" style="display:inline-block;min-width:' + size + 'px;' +
-    'font:500 ' + (size + 2) + 'px/1 Georgia,\'Times New Roman\',serif;text-align:center;' +
-    'color:' + (HEADER_SITE ? '#9ca3af' : 'inherit') + '">ψ</span>';
+  // 입력창 버튼 줄의 그림 크기에 맞춘 갈퀴(로그를 긁어모은다). 글자(ψ)는 글꼴마다 높이 · 굵기가 달라 옆 그림과 안 맞아 SVG 로 그린다.
+  // 새 사이트에선 옆 그림보다 살짝 흐린 회색, 크랙은 옆 그림 색 그대로.
+  const psi = size => '<svg aria-hidden="true" data-le-icon="rake" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" ' +
+    'style="display:block;flex:none;color:' + (HEADER_SITE ? '#9ca3af' : 'inherit') + '" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V10"/><path d="M5 3v4a7 3 0 0 0 14 0V3"/>' +
+    '<path d="M9.5 3v6.6M14.5 3v6.6"/></svg>';
   plus.innerHTML = psi(PLAITOON || CAVEDUCK ? 18 : 16);
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
@@ -1960,7 +1962,7 @@ ${transcript}
       (!el.checkVisibility || el.checkVisibility({opacityProperty:true, visibilityProperty:true}));
   }
 
-  // 저장 버튼(ψ)은 입력창 아래 버튼 줄에 둔다. 모양(class)은 옆 버튼 것을 빌린다. 그림으로 찾아 화면 언어와 무관하다.
+  // 저장 버튼(갈퀴 그림)은 입력창 아래 버튼 줄에 둔다. 모양(class)은 옆 버튼 것을 빌린다. 그림으로 찾아 화면 언어와 무관하다.
   //   플레이툰: 상황 설명(*) · 단축어(/) 묶음 끝.   케이브덕: 더 보기 · 모델 · 메모리 · 단축어 묶음 끝.
   //   티팟: 사진 첨부 버튼 뒤.                      로판AI: 오른쪽 별표(*) 버튼 앞.
   // 못 찾으면 화면 오른쪽 아래에 띄운다.

@@ -39,7 +39,7 @@ The panel follows your browser language (which usually follows your OS) and pick
 
 ## Plaitoon, Teapot, Caveduck and Rofan AI
 
-- The save button (ψ) sits in the button row under the message box (after `*` and `/` on Plaitoon, after attach photo on Teapot, at the end of the left button group on Caveduck, before the right-hand `*` on Rofan AI). On Crack the same ψ button sits next to the add-situation button in the message box. If that spot isn't found, it floats at the bottom right.
+- The save button (rake icon) sits in the button row under the message box (after `*` and `/` on Plaitoon, after attach photo on Teapot, at the end of the left button group on Caveduck, before the right-hand `*` on Rofan AI). On Crack the same rake button sits next to the add-situation button in the message box. If that spot isn't found, it floats at the bottom right.
 - On Plaitoon, `{{image:…}}` character pictures become their real image addresses.
 - On Teapot one bubble is one turn (your input + the reply), so **From here** and **Up to here** pick whole turns. The greeting is saved too, and edited or rerolled replies are saved as shown. `{{img::…}}` becomes an image paragraph, and `<br>` a line break. Creator status tags (JSX widgets such as `<StatusBar … />`) are drawn into the HTML when you save, so they show as on screen even offline. When you are online they are redrawn and their buttons work (if drawing fails, a table of values).
 - On Caveduck one bubble is also one turn, and the greeting is saved too. The expression picture becomes an image paragraph at the top of the reply. Creator status and player widgets are drawn in HTML as on screen.
