@@ -1943,8 +1943,8 @@ ${transcript}
   // 새 사이트에선 옆 그림보다 살짝 흐린 회색, 크랙은 옆 그림 색 그대로.
   const psi = size => '<svg aria-hidden="true" data-le-icon="rake" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" ' +
     'style="display:block;flex:none;color:' + (HEADER_SITE ? '#9ca3af' : 'inherit') + '" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V10"/><path d="M5 3v4a7 3 0 0 0 14 0V3"/>' +
-    '<path d="M9.5 3v6.6M14.5 3v6.6"/></svg>';
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13.5V20.5"/>' +
+    '<path d="M5 2.5v8a7 3 0 0 0 14 0v-8"/><path d="M9.5 2.5v10.8M14.5 2.5v10.8"/></svg>';
   plus.innerHTML = psi(PLAITOON || CAVEDUCK ? 18 : 16);
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
