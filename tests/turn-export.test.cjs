@@ -696,7 +696,21 @@ async function teapotSite() {
   assert.equal(api.teapotCommand('⟦cmd:속마음⟧\nOOC: 숨은 지시문\n⟦/cmd⟧\n유저 캐릭터에 대한 호감도.\n\n*억울한 얼굴.*'), '/속마음 유저 캐릭터에 대한 호감도.\n\n*억울한 얼굴.*');
   assert.equal(api.teapotCommand('⟦cmd:커뮤⟧\n\n⟦/cmd⟧'), '/커뮤');
   assert.equal(api.teapotCommand('⟦cmd:일기⟧\r\n지시\r\n⟦/cmd⟧'), '/일기', 'CRLF');
-  assert.equal(api.teapotCommand('그냥 ⟦cmd:x⟧ 글'), '그냥 ⟦cmd:x⟧ 글', '꼴이 아니면 그대로');
+  // 다른 꼴도 제목만: 앞에 글이 있으면 그 줄에 붙이고, 닫는 표시가 없으면 뒤 지시문까지 뺀다
+  assert.equal(api.teapotCommand('앞 글\n⟦cmd:보고서⟧\n# 보고서\n- 지시\n⟦/cmd⟧\n뒤 글'), '앞 글 /보고서 뒤 글');
+  assert.equal(api.teapotCommand('앞 글 ⟦cmd:보고서⟧\n# 보고서\n- 지시'), '앞 글 /보고서');
+  assert.equal(api.teapotCommand('그냥 글'), '그냥 글');
+  // 캐릭터 말풍선 {{char::이름|대사}} → **이름**｜대사 한 단락, 목록의 표시 이름 · 그림(앞 이모지 · 대소문자 무시)
+  const cast = new Map([['단역 센티넬', { name: '단역 센티넬', image: 'https://example.com/a.png' }], ['ocelot', { name: 'OCELOT', image: '' }]]);
+  const speakers = new Map();
+  const charBody = api.teapotBody('*지문.*\n{{char::단역 센티넬 | "거칠게 굴고 간 모양이지."}}\n*다음.*\n{{char::🐱Ocelot|```\n뭐야\n```}}\n{{char::모르는_이 | 안녕}}', { cast, speakers });
+  assert.equal(charBody, '*지문.*\n\n**단역 센티넬**｜"거칠게 굴고 간 모양이지."\n\n*다음.*\n\n**OCELOT**｜뭐야\n\n**모르는 이**｜안녕');
+  assert.deepEqual([...speakers], [['단역 센티넬', 'https://example.com/a.png'], ['OCELOT', ''], ['모르는 이', '']]);
+  const charHtml = api.serialize([{ role: 'AI', body: charBody, turn: 1 }], 'html', '방', null, {}, undefined, '나', 'ko', { site: 'teapot', avatars: speakers });
+  assert.match(charHtml, /<p><img class="avatar" src="https:\/\/example\.com\/a\.png"[^>]*><strong>단역 센티넬<\/strong>｜&quot;거칠게/);
+  assert.match(charHtml, /<p><span class="avatar" aria-hidden="true">O<\/span><strong>OCELOT<\/strong>｜뭐야<\/p>/);
+  assert.ok(!charHtml.includes('{{char'), 'HTML 에 {{char:: 가 남지 않음');
+  assert.match(api.serialize([{ role: 'AI', body: charBody, turn: 1 }], 'txt', '방', null, {}, undefined, '나', 'ko', { site: 'teapot' }), /^단역 센티넬｜"거칠게 굴고 간 모양이지\."$/m);
   // teapotRows 에서 한꺼번에: 인사말 · 답 · 위젯 값의 {user}, 유저 명령어
   const meta = { oc_id: 'oc', oc_name: '송·피', start_setting_idx: 0, start_setting: { start_message: '*신규 사수 {user}.*\n\n<Board posts=\'[{"title": "{user} 목격"}]\' />' } };
   const rows = api.teapotRows({ messages: [{ id: 't1', index: 1, user_chat: '⟦cmd:커뮤⟧\n지시\n⟦/cmd⟧', selected_response: { response: '<Status who="{{user}}" />' } }], next_before_index: null },

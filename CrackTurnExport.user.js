@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.6
+// @version      1.12.7
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.6';
+  const EXPORTER = 'crack-turn-export 1.12.7';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -989,6 +989,18 @@
   // opts: { site, widgets, jsx } — jsx = { components: [{name, code}], frame(fallbackHtml), script, scripts }
   // 티팟 JSX 위젯은 sandbox iframe 안에서 React(unpkg)로 그린다. 그래서 그때만 CSP 를 스크립트에 연다.
   // 위젯 iframe 은 같은 출처가 아니라 이 문서를 만질 수 없다. 인터넷이 없으면 iframe 안의 값 표가 보인다.
+  // 티팟 말풍선 화자 줄(`<strong>이름</strong>｜`) 앞에 동그란 썸네일. 그림이 없으면 티팟처럼 이름 첫 글자.
+  // avatars: Map 이름 → 그림 주소('' = 없음) — teapotChars 가 실제로 바꾼 이름만 들어 있다.
+  function withAvatars(html, avatars) {
+    if (!avatars?.size) return html;
+    return html.replace(/(<p>|<br>\n|<li>)<strong>([^<]{1,200})<\/strong>｜/g, (all, before, shown) => {
+      const name = shown.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      if (!avatars.has(name)) return all;
+      const image = transcriptImage(avatars.get(name), '').replace('<img ', '<img class="avatar" ');
+      const badge = image || '<span class="avatar" aria-hidden="true">' + escape((Array.from(name.replace(TEAPOT_EMOJI_HEAD, '') || name)[0] || '').toUpperCase()) + '</span>';
+      return before + badge + '<strong>' + shown + '</strong>｜';
+    });
+  }
   function readerHtml(rows, title, matchHUD, characterName = '', lang = 'ko', opts = {}) {
     const safeTitle = escape(title);
     const userName = characterName.trim().slice(0, 80) || tr(lang, 'role.user');
@@ -1002,8 +1014,8 @@
       const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx, userName, title) : '';
       const inline = siteColors(opts.site) ? inlineHtmlParts(row.body) : [{ text: row.body }];
       if (showWidgets && inline.some(part => part.html)) usesWidgets = true;
-      const content = inline.map(part => part.html === undefined ? transcriptBlocks(part.text, matchHUD, 0, !user)
-        : showWidgets ? '<div class="widget widget-inline">' + fillNames(inlineHtmlMarkup(part.html, part.fenced), userName, title) + '</div>' : '').join('\n');
+      const content = withAvatars(inline.map(part => part.html === undefined ? transcriptBlocks(part.text, matchHUD, 0, !user)
+        : showWidgets ? '<div class="widget widget-inline">' + fillNames(inlineHtmlMarkup(part.html, part.fenced), userName, title) + '</div>' : '').join('\n'), opts.avatars);
       if (widgets) usesWidgets = true;
       if (widgets.includes('class="widget-jsx"')) usesJsx = true;
       return '<article class="msg-wrapper ' + (user ? 'user' : 'assistant') + '"><div class="msg-bubble">' + heading +
@@ -1048,6 +1060,8 @@
     .user .msg-bubble{max-inline-size:min(100%,37rem);padding:.75rem 1rem;border:1px solid var(--border);border-radius:.65rem;background:var(--user)}
     .speaker{margin:0 0 .35rem;color:var(--muted);font:600 .82rem/1.4 system-ui,sans-serif}
     .msg-content>:first-child{margin-block-start:0}.msg-content>:last-child{margin-block-end:0}
+    .avatar{display:inline-block;inline-size:1.75em;block-size:1.75em;margin:0 .45em 0 0;border-radius:50%;object-fit:cover;vertical-align:middle}
+    span.avatar{background:var(--border);color:var(--ink);font:600 .85em/2.06em system-ui,sans-serif;text-align:center}
     p,ul,ol,blockquote,figure{margin-block:.65em}
     .hud{padding:.35rem .65rem;border-inline-start:.2rem solid var(--border);color:var(--muted);font:600 .85rem/1.55 system-ui,sans-serif}
     .code{max-inline-size:100%;margin-inline:0;padding:.6rem .75rem;background:var(--other);border-radius:.45rem}
@@ -1316,6 +1330,33 @@ ${transcript}
   // ctx: { names: 방에 등록된 위젯 이름 Set } — 없으면 대문자로 시작하는 스스로 닫는 태그를 위젯으로 본다(예전과 같다).
   const TEAPOT_SLOT = '\u0001';
   function teapotBody(text, ctx) {
+    const body = teapotBodyCore(text, ctx);
+    return body.includes('{{char::') ? teapotChars(body, ctx) : body;
+  }
+  // 캐릭터 말풍선 {{char::이름|대사}}: 티팟 화면은 썸네일 · 이름 · 대사. 발췌는 그 자리를 `이름｜대사` 화자 줄 한 단락으로 바꾼다
+  // (MD · TXT 는 화자 줄 그대로, HTML 은 이름 앞에 썸네일). 이름은 캐릭터 목록의 표시 이름(앞 이모지 · 대소문자 무시로 찾음), _ 는 빈칸.
+  // 쓴 이름과 그림은 ctx.speakers(Map 이름 → 그림 주소 또는 '')에 모은다.
+  const TEAPOT_CHAR = /\{\{char::([\s\S]*?)\}\}/g;
+  const TEAPOT_EMOJI_HEAD = /^(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\s]|\u200d|\ufe0f)+/u;
+  function teapotCastKey(name) {
+    const s = String(name ?? '').trim();
+    return (s.replace(TEAPOT_EMOJI_HEAD, '') || s).toLowerCase();
+  }
+  function teapotChars(text, ctx = {}) {
+    const SPLIT = '\u0000';
+    const out = text.replace(TEAPOT_CHAR, (all, inner) => {
+      const [head, ...rest] = inner.split('|');
+      const key = teapotCastKey(head);
+      const known = key && typeof ctx.cast?.get === 'function' ? ctx.cast.get(key) : null;
+      const name = String(known?.name || head || '').trim().replace(/_/g, ' ').replace(/[\r\n｜]+/g, ' ');
+      const line = rest.join('|').trim().replace(/^```\w*\n?|\n?```$/g, '').replace(/[ \t]*\n[ \t\n]*/g, ' ').trim();
+      if (!name) return line ? SPLIT + line + SPLIT : '';
+      if (typeof ctx.speakers?.set === 'function' && !ctx.speakers.get(name)) ctx.speakers.set(name, known?.image && imageDestination(known.image) ? known.image : '');
+      return SPLIT + '**' + name + '**｜' + line + SPLIT;
+    });
+    return out.replace(/[ \t]*\u0000[ \t]*/g, SPLIT).replace(/\n*(?:\u0000\n*)+/g, '\n\n').replace(/^\n\n/, '').replace(/\n\n$/, '');
+  }
+  function teapotBodyCore(text, ctx) {
     if (typeof text !== 'string') return '';
     let body = text.replace(/\u0001/g, '');
     if (/<[A-Za-z_]|\{\{jsx::/.test(body)) body = teapotSplit(body, ctx).map(part => part.kind === 'text' ? part.value : TEAPOT_SLOT).join('');
@@ -1350,17 +1391,23 @@ ${transcript}
   }
   // 명령어: 입력창의 /이름 은 `⟦cmd:이름⟧\n숨은 지시문\n⟦/cmd⟧\n나머지` 로 저장된다. 화면은 `/이름 나머지` 만 보여 준다(지시문은 숨김).
   const TEAPOT_COMMAND = /^⟦cmd:([가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9_-]{1,10})⟧\n([\s\S]*?)\n⟦\/cmd⟧(?:\n([\s\S]*))?$/;
+  // 다른 꼴(앞에 글이 있거나 줄바꿈이 다른 것)도 제목만 남긴다: ⟦cmd:이름⟧…⟦/cmd⟧ → `/이름`, 닫는 표시가 없으면 그 뒤 지시문까지 뺀다.
+  const TEAPOT_COMMAND_ANY = /⟦cmd:([^⟧\n]{1,20})⟧(?:[\s\S]*?⟦\/cmd⟧|[\s\S]*$)/g;
   function teapotCommand(text) {
     if (typeof text !== 'string' || !text.includes('⟦cmd:')) return text;
-    const m = TEAPOT_COMMAND.exec(text.replace(/\r\n?/g, '\n'));
-    if (!m) return text;
-    const rest = m[3] ?? '';
-    return rest ? '/' + m[1] + ' ' + rest : '/' + m[1];
+    const plain = text.replace(/\r\n?/g, '\n');
+    const m = TEAPOT_COMMAND.exec(plain);
+    if (m) {
+      const rest = m[3] ?? '';
+      return rest ? '/' + m[1] + ' ' + rest : '/' + m[1];
+    }
+    return plain.replace(TEAPOT_COMMAND_ANY, (all, name) => '/' + name.trim())
+      .replace(/(\/[^\s/]+)[ \t]*\n+(?=\S)/g, '$1 ').replace(/\S\n+(?=\/)/g, all => all[0] + ' ').trim();
   }
 
   // 한 페이지를 크랙 응답 꼴(최신 먼저 · 다음 커서)로 바꾼다. 턴 하나 = 유저 메시지 + AI 메시지 두 줄이고,
   // 둘 다 groupId 가 그 턴 ID라 화면 말풍선(data-message-id)과 이어진다. 마지막 페이지엔 인사말을 붙인다.
-  // ctx: { names: 위젯 이름 Set, user: 페르소나 이름 }
+  // ctx: { names: 위젯 이름 Set, user: 페르소나 이름, cast: 캐릭터 목록 Map, speakers: 쓴 말풍선 이름 Map }
   function teapotRows(page, meta, ctx = {}) {
     const rows = [];
     const fill = text => teapotNames(text, ctx.user, meta?.oc_name);
@@ -2453,32 +2500,43 @@ ${transcript}
     const pick = list => (Array.isArray(list) ? list : [])
       .filter(c => c && c.enabled !== false && /^[A-Za-z_]\w*$/.test(c.name) && typeof c.code === 'string' && c.code.trim())
       .map(c => ({ name: c.name, code: c.code }));
-    let components = [], persona = '';
+    let components = [], persona = '', detail = null;
     try {
       const states = (await teapotGet(room + '/states'))?.states;
       const name = states?.user?.user_profile?.user_name;
       if (typeof name === 'string') persona = name.trim().slice(0, 80);
       components = pick(states?.jsx_component?.components);
     } catch {}
-    if (!components.length) {
-      try {
-        if (meta?.oc_id) components = pick((await teapotGet(encodeURIComponent(meta.oc_id) + '?include=detail', 'characters/'))?.jsx_components);
-      } catch {}
-    }
-    return { components, persona };
+    try {
+      if (meta?.oc_id) detail = await teapotGet(encodeURIComponent(meta.oc_id) + '?include=detail', 'characters/');
+    } catch {}
+    if (!components.length) components = pick(detail?.jsx_components);
+    return { components, persona, cast: teapotCast(detail, meta) };
   }
-  let teapotCache = null;   // { room, meta, components, persona, names }
+  // {{char::이름}} 말풍선의 이름 · 그림: 캐릭터 상세의 characters(표시 이름 · 그림), 대표 캐릭터, 방의 캐릭터(티팟 화면과 같은 순서로 덮어씀).
+  function teapotCast(detail, meta) {
+    const cast = new Map();
+    const put = (key, name, image) => {
+      const k = teapotCastKey(key);
+      if (k && typeof name === 'string' && name.trim()) cast.set(k, { name: name.trim().slice(0, 48), image: typeof image === 'string' ? image : '' });
+    };
+    for (const c of Array.isArray(detail?.characters) ? detail.characters : []) put(c?.name, c?.display_name || c?.name, c?.image);
+    if (detail?.char_name) put(detail.char_name, detail.char_name, detail.image);
+    if (meta?.oc_name) put(meta.oc_name, meta.oc_name, meta.oc_image);
+    return cast;
+  }
+  let teapotCache = null;   // { room, meta, components, persona, names, cast, speakers }
   async function teapotPage(id, cursor) {
     const room = encodeURIComponent(id);
     if (teapotCache?.room !== id) {
       const meta = await teapotGet(room + '?include_deleted=true');
-      const { components, persona } = await teapotRoomInfo(room, meta);
-      teapotCache = { room: id, meta, components, persona, names: new Set(components.map(c => c.name)) };
+      const { components, persona, cast } = await teapotRoomInfo(room, meta);
+      teapotCache = { room: id, meta, components, persona, names: new Set(components.map(c => c.name)), cast, speakers: new Map() };
     }
     const query = '?limit=' + TEAPOT_PAGE + (cursor ? '&before_index=' + encodeURIComponent(cursor) : '');
     const page = await teapotGet(room + '/messages' + query);
     if (!Array.isArray(page?.messages)) throw Error(t('err.t.format'));
-    return teapotRows(page, teapotCache.meta, { names: teapotCache.names, user: teapotCache.persona });
+    return teapotRows(page, teapotCache.meta, { names: teapotCache.names, user: teapotCache.persona, cast: teapotCache.cast, speakers: teapotCache.speakers });
   }
 
   // 티팟 JSX 위젯을 내보낸 HTML 안에서 되살리는 두 조각. 티팟 화면과 같은 방식이다:
@@ -2930,6 +2988,7 @@ ${JSX_REACT}
     const stats = {};
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
     const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(), diagnostics: diagnosticsOn(),
+      avatars: TEAPOT && teapotCache?.room === room ? teapotCache.speakers : null,
       jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
     if ((format === 'html' || format === 'md') && opts.jsx && opts.widgets) {
       const widgets = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx'));
