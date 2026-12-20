@@ -619,6 +619,13 @@ async function teapot() {
   assert.ok(!/srcdoc="[^"]*widget-props/.test(drawn), '그림이 있으면 값 표 없음');
   const tall = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([[widget.tag, { html: '<div>그린 위젯</div>', text: '', height: 412 }]]) } });
   assert.match(tall, /data-height="412" style="block-size:412px" srcdoc=/, '그린 높이를 틀에 적어 둔다(스크립트 없이 봐도 안 잘리게)');
+  // 저장할 때 받은 React · 컴파일된 코드가 있으면 저장본만으로 산다: 바깥 문서에 넣고 Babel · 틀의 unpkg 는 뺀다
+  const packed = new Map([[widget.tag, { html: '<div>그린 위젯</div>', text: '', height: 40 }]]);
+  packed.offline = { react: ['self.React={}', 'self.ReactDOM={}'], lib: [{ name: 'StatusBar', compiled: 'function StatusBar(){};self["StatusBar"]=StatusBar;' }] };
+  const offline = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: packed } });
+  assert.match(offline, /<script type="application\/json" id="wih-react">\["self.React=\{\}","self.ReactDOM=\{\}"\]<\/script>/);
+  assert.match(offline, /id="wih-jsx">\[\{"name":"StatusBar","compiled":/);
+  assert.ok(!offline.includes(jsx.scripts) && tall.includes(jsx.scripts), '오프라인 꾸러미면 Babel(unpkg) 안 읽음, 없으면 예전처럼');
   const missed = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([['<Other />', 'x']]) } });
   assert.match(missed, /srcdoc="[^"]*widget-props/, '그 태그의 그림이 없으면 값 표');
   // 지금 꼴 { html, text }: HTML 은 html, MD 는 표에 안 잡히는 위젯(게시판)만 그린 글을 접힌 칸으로

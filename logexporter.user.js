@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.7
+// @version      1.12.8
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.7';
+  const EXPORTER = 'crack-turn-export 1.12.8';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -1006,6 +1006,8 @@
     const userName = characterName.trim().slice(0, 80) || tr(lang, 'role.user');
     const showWidgets = opts.widgets !== false;
     const jsx = showWidgets && opts.jsx?.frame && opts.jsx.components?.length ? opts.jsx : null;
+    // 저장할 때 미리 그리며 받은 React · 컴파일된 위젯 코드가 있으면 저장본만으로 위젯이 산다(인터넷 · Babel 없이)
+    const offline = jsx?.rendered?.offline?.react && Array.isArray(jsx.rendered.offline.lib) ? jsx.rendered.offline : null;
     let usesWidgets = false, usesJsx = false;
     const transcript = rows.map(row => {
       const user = row.role === '유저';
@@ -1024,8 +1026,10 @@
     const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
     const scripts = usesJsx ? `
   <p class="widget-note">${escape(tr(lang, 'widget.offline'))}</p>
-  <script type="application/json" id="wih-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
-  ${jsx.scripts || ''}
+  ${offline ? `<script type="application/json" id="wih-jsx">${json(offline.lib)}</script>
+  <script type="application/json" id="wih-react">${json(offline.react)}</script>`
+    : `<script type="application/json" id="wih-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
+  ${jsx.scripts || ''}`}
   <script>${jsx.script || ''}</script>` : '';
     const policy = usesJsx
       ? "default-src 'none'; style-src 'unsafe-inline' https:; img-src https: http: data:; font-src https: data:; script-src 'unsafe-inline' 'unsafe-eval' https://unpkg.com; frame-src 'self'; base-uri 'none'; form-action 'none'"
@@ -1958,7 +1962,7 @@ ${transcript}
         const size = drawn.trim() && height > 0 ? ' data-height="' + height + '" style="block-size:' + height + 'px"' : '';
         const data = JSON.stringify({ name: widget.name, props: widget.props || {} });
         parts.push(jsx?.frame ? '<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="' + escape(widget.name || 'widget') +
-          '" data-widget="' + escape(data) + '"' + size + ' srcdoc="' + escape(jsx.frame(fallback)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
+          '" data-widget="' + escape(data) + '"' + size + ' srcdoc="' + escape(jsx.frame(fallback, !!jsx.rendered?.offline)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
       }
     }
     return parts.length ? '<div class="widgets">' + parts.join('\n') + '</div>' : '';
@@ -2546,8 +2550,13 @@ ${transcript}
   const JSX_CDN = 'https://unpkg.com/';
   const JSX_PAGE_LIBS = '<script src="' + JSX_CDN + '@babel/standalone@7.26.4/babel.min.js" crossorigin="anonymous"></script>';
   const JSX_PAGE_SCRIPT = `(() => {
-  let lib = null;
+  let lib = null, react;
   const source = () => { try { return JSON.parse(document.getElementById('wih-jsx').textContent); } catch { return []; } };
+  // 저장할 때 넣어 둔 React(있으면): 틀이 unpkg 에 못 닿아도 이걸로 살린다
+  const reactText = () => {
+    if (react === undefined) { try { react = JSON.parse(document.getElementById('wih-react')?.textContent || 'null'); } catch { react = null; } }
+    return react;
+  };
   const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
   const frameOf = win => [...document.querySelectorAll('iframe.widget-jsx')].find(f => f.contentWindow === win);
   addEventListener('message', event => {
@@ -2556,14 +2565,19 @@ ${transcript}
     if (data.type === 'wih-widget-height') {
       const h = Number(data.height);
       if (h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
-    } else if (data.type === 'wih-widget-ready' && typeof Babel !== 'undefined') {
+    } else if (data.type === 'wih-widget-ready') {
       try {
-        if (lib === null) lib = source().filter(c => /^[A-Za-z_]\\w*$/.test(c.name)).map(c => {   // 위젯마다 따로(같은 이름 const 가 부딪치지 않게)
-          try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
-        });
+        if (lib === null) {
+          const parts = source().filter(c => /^[A-Za-z_]\\w*$/.test(c.name));
+          if (parts.some(c => typeof c.compiled === 'string')) lib = parts.map(c => typeof c.compiled === 'string' ? c.compiled : '');   // 저장할 때 컴파일해 둔 것
+          else if (typeof Babel !== 'undefined') lib = parts.map(c => {   // 위젯마다 따로(같은 이름 const 가 부딪치지 않게)
+            try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
+          });
+          else return;   // Babel 을 아직 읽는 중: 틀이 다시 묻는다
+        }
         let widget = null;
         try { widget = JSON.parse(frame.dataset.widget); } catch {}
-        event.source.postMessage({ type: 'wih-widget-code', lib, widget }, '*');
+        event.source.postMessage({ type: 'wih-widget-code', lib, widget, react: data.needReact ? reactText() : null }, '*');
       } catch (error) { console.warn('[widget]', error); }
     }
   });
@@ -2619,7 +2633,7 @@ ${JSX_PAGE_LIBS}
   addEventListener('message', async event => {
     const data = event.data;
     if (event.source !== parent || !data || data.type !== 'wih-render' || !Array.isArray(data.items)) return;
-    let out = [];
+    let out = [], compiled = [], react = null;
     try {
       ${JSX_GLOBALS}
       // '화면에 보이면 시작'하는 위젯도 바로 그리게: 모든 상자가 보인다고 알린다(저장용 그림에서만)
@@ -2627,8 +2641,11 @@ ${JSX_PAGE_LIBS}
         observe(target) { setTimeout(() => this.callback([{ isIntersecting: true, intersectionRatio: 1, target }], this), 0); }
         unobserve() {} disconnect() {} takeRecords() { return []; } };
       for (const part of Array.isArray(data.lib) ? data.lib : []) {   // 위젯마다 따로 컴파일 · 실행, 이름은 전역으로
-        if (!part || !/^[A-Za-z_]\\w*$/.test(part.name)) continue;
-        try { (0, eval)(compile(String(part.code) + '\\n;self[' + JSON.stringify(part.name) + '] = ' + part.name + ';')); } catch {}
+        let code = '';
+        if (part && /^[A-Za-z_]\\w*$/.test(part.name)) {
+          try { code = compile(String(part.code) + '\\n;self[' + JSON.stringify(part.name) + '] = ' + part.name + ';'); (0, eval)(code); } catch {}
+        }
+        compiled.push(code);   // 저장본은 이 컴파일된 코드를 그대로 쓴다(열 때 Babel 이 필요 없다)
       }
       // 위젯이 머리(head)에 넣는 <style> 은 그 위젯 이름에만 붙인다(남의 위젯 스타일까지 모든 틀에 싣지 않게).
       const before = new Set(document.head.querySelectorAll('style'));
@@ -2653,7 +2670,12 @@ ${JSX_PAGE_LIBS}
       out = boxes.map((box, i) => box.dataset.failed || !box.innerHTML.trim() ? null
         : { html: (owned.get(data.items[i]?.name) || '') + late + box.innerHTML, text: widgetText(box), height: Math.ceil(box.getBoundingClientRect().height) });
     } catch {}
-    parent.postMessage({ type: 'wih-rendered', html: out }, '*');
+    // React 글을 저장본에 함께 넣으려고 받아 둔다(방금 읽은 것이라 캐시에서 온다). 못 받으면 저장본은 예전처럼 unpkg 에서 읽는다.
+    try {
+      react = await Promise.all(${JSON.stringify(['react@18.3.1/umd/react.production.min.js', 'react-dom@18.3.1/umd/react-dom.production.min.js'])}
+        .map(path => fetch(${JSON.stringify('https://unpkg.com/')} + path).then(r => r.ok ? r.text() : Promise.reject(Error(r.status)))));
+    } catch { react = null; }
+    parent.postMessage({ type: 'wih-rendered', html: out, compiled, react }, '*');
   });
   let tries = 0;
   const ready = () => {
@@ -2675,7 +2697,7 @@ ${JSX_PAGE_LIBS}
       frame.tabIndex = -1;
       frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:720px;height:600px;border:0;opacity:0;pointer-events:none';
       let finished = false, sent = false;
-      const finish = list => {
+      const finish = (list, compiled, react) => {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
@@ -2688,6 +2710,10 @@ ${JSX_PAGE_LIBS}
           const height = Math.min(Math.max(Math.round(Number(item.height) || 0), 0), 6000);
           if (html.trim()) drawn.set(unique[i], { html, text: typeof item.text === 'string' ? item.text.slice(0, 20000) : '', height });
         });
+        // 저장본을 인터넷 없이 · 빨리 살리는 꾸러미: 컴파일된 위젯 코드 + React 두 파일. 모양이 이상하면 쓰지 않는다(예전 방식).
+        const texts = Array.isArray(react) && react.length === 2 && react.every(text => typeof text === 'string' && text.length > 1000 && text.length < 600000) ? react : null;
+        const code = Array.isArray(compiled) && compiled.length === components.length ? components.map((c, i) => ({ name: c.name, compiled: typeof compiled[i] === 'string' ? compiled[i] : '' })) : null;
+        if (texts && code?.some(c => c.compiled)) drawn.offline = { react: texts, lib: code };
         resolve(drawn);
       };
       const onMessage = event => {
@@ -2696,7 +2722,7 @@ ${JSX_PAGE_LIBS}
           sent = true;
           const items = unique.map(tag => ({ name: byTag.get(tag).name, props: byTag.get(tag).props || {} }));
           frame.contentWindow.postMessage({ type: 'wih-render', lib: components.map(c => ({ name: c.name, code: c.code })), items }, '*');
-        } else if (event.data.type === 'wih-rendered') finish(event.data.html);
+        } else if (event.data.type === 'wih-rendered') finish(event.data.html, event.data.compiled, event.data.react);
       };
       const timer = setTimeout(() => finish([]), timeout);
       window.addEventListener('message', onMessage);
@@ -2704,10 +2730,11 @@ ${JSX_PAGE_LIBS}
       document.body.append(frame);
     });
   }
-  function jsxFrame(fallback) {
+  // offline: 저장본에 React · 컴파일된 코드가 들어 있다 → 틀은 unpkg 를 읽지 않고 바깥 문서에서 받는다.
+  function jsxFrame(fallback, offline = false) {
     return `<!doctype html><html><head>${JSX_HEAD}</head>
 <body><div id="root">${fallback}</div>
-${JSX_REACT}
+${offline ? '' : JSX_REACT}
 <script>(() => {
   const root = document.getElementById('root'), fallback = root.innerHTML;
   const height = () => parent.postMessage({ type: 'wih-widget-height', height: Math.ceil(document.body.scrollHeight) }, '*');
@@ -2716,7 +2743,11 @@ ${JSX_REACT}
   let done = false, tries = 0;
   addEventListener('message', event => {
     const data = event.data;
-    if (done || event.source !== parent || !data || data.type !== 'wih-widget-code' || typeof ReactDOM === 'undefined') return;
+    if (done || event.source !== parent || !data || data.type !== 'wih-widget-code') return;
+    if (typeof ReactDOM === 'undefined' && Array.isArray(data.react)) {
+      for (const text of data.react) { try { (0, eval)(String(text)); } catch (error) { console.warn('[widget]', error); } }
+    }
+    if (typeof ReactDOM === 'undefined') return;
     done = true;
     try {
       ${JSX_GLOBALS}
@@ -2733,9 +2764,10 @@ ${JSX_REACT}
       setTimeout(height, 60);
     } catch (error) { root.innerHTML = fallback; height(); }
   });
+  // 폰에서는 React · Babel 을 읽는 데 오래 걸릴 수 있어 1분까지 묻는다. React 가 없으면 바깥 문서에 달라고 한다.
   const ready = () => {
-    if (done || tries++ > 80) return;
-    if (typeof ReactDOM !== 'undefined') parent.postMessage({ type: 'wih-widget-ready' }, '*');
+    if (done || tries++ > 240) return;
+    parent.postMessage({ type: 'wih-widget-ready', needReact: typeof ReactDOM === 'undefined' }, '*');
     setTimeout(ready, 250);
   };
   ready();
