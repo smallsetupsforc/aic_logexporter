@@ -671,6 +671,17 @@ async function teapotSite() {
   assert.equal(status.props.off, false);
   assert.equal(status.props.mode, 'fast');
   assert.equal(status.props.big, 1.5);
+  // 검수 #11: 파서 경계
+  assert.deepEqual(JSON.parse(JSON.stringify(one(`<Board posts='[{"title": "첫째 줄` + '\n' + `둘째 줄"}]' />`).props.posts)), [{ title: '첫째 줄\n둘째 줄' }], '글 안 날 줄바꿈');
+  assert.deepEqual(JSON.parse(JSON.stringify(one(`<Board posts=' [{"title": "a"}]' />`).props.posts)), [{ title: 'a' }], '따옴표 뒤 빈칸');
+  assert.deepEqual(JSON.parse(JSON.stringify(one('<Board posts="[{\\"title\\": \\"안녕\\"}]" />').props.posts)), [{ title: '안녕' }], '큰따옴표 안 \\"');
+  assert.deepEqual(JSON.parse(JSON.stringify(one('<Board posts={[{ title: "a", /* note */ }]} />').props.posts)), [{ title: 'a' }], '주석 앞 끝 쉼표');
+  assert.equal(api.teapotBody('<Card title="x"><CardItem>내용</CardItem></Card> 뒤', ctx), '뒤', '닫는 태그는 이름이 꼭 맞는 것');
+  assert.equal(api.teapotBody('앞 {{jsx::Unknown|{"a":1}}} 뒤', ctx), '앞 {{jsx::Unknown|{"a":1}}} 뒤', '등록 안 된 jsx:: 는 글로 남김');
+  assert.equal(api.teapotWidgets('앞 {{jsx::Unknown|{"a":1}}} 뒤', ctx).length, 0);
+  const compact = one('<Card compact title="x" wide />').props;
+  assert.equal(compact.compact, true); assert.equal(compact.wide, true); assert.equal(compact.title, 'x');
+  assert.equal(JSON.parse(JSON.stringify(one(`<Status list={[{a: 'say \\"hi\\"'}]} />`).props.list))[0].a, 'say "hi"', "작은따옴표 글 안 \\\"");
   // 영어 축약은 작은따옴표 글을 끝내지 않는다
   assert.equal(one("<Status line='I don't know' n='2' />").props.line, "I don't know");
   // 따옴표 안 글이 [ 로 시작해도 JSON 이 아니면 글자 그대로
@@ -707,6 +718,11 @@ async function teapotSite() {
   assert.equal(api.teapotCommand('앞 글\n⟦cmd:보고서⟧\n# 보고서\n- 지시\n⟦/cmd⟧\n뒤 글'), '앞 글 /보고서 뒤 글');
   assert.equal(api.teapotCommand('앞 글 ⟦cmd:보고서⟧\n# 보고서\n- 지시'), '앞 글 /보고서');
   assert.equal(api.teapotCommand('그냥 글'), '그냥 글');
+  // 검수 #11: 명령어 여러 개 · 본문의 / 와 줄바꿈은 그대로
+  assert.equal(api.teapotCommand('⟦cmd:일기⟧\n숨은지시1\n⟦/cmd⟧\n⟦cmd:커뮤⟧\n숨은지시2\n⟦/cmd⟧'), '/일기 /커뮤');
+  assert.equal(api.teapotCommand('앞 글\n⟦cmd:보고서⟧\n지시\n⟦/cmd⟧\n참고 https://example.com/a\n\n다음 문단\n오전/오후\n둘째 줄'),
+    '앞 글 /보고서 참고 https://example.com/a\n\n다음 문단\n오전/오후\n둘째 줄');
+  assert.equal(api.teapotCommand('⟦cmd:아주긴명령어이름하나둘⟧\n숨은지시\n⟦/cmd⟧\n첫 문단 오전/오후\n\n둘째 문단'), '/아주긴명령어이름하나둘 첫 문단 오전/오후\n\n둘째 문단');
   // 캐릭터 말풍선 {{char::이름|대사}} → **이름**｜대사 한 단락, 목록의 표시 이름 · 그림(앞 이모지 · 대소문자 무시)
   const cast = new Map([['단역 센티넬', { name: '단역 센티넬', image: 'https://example.com/a.png' }], ['ocelot', { name: 'OCELOT', image: '' }]]);
   const speakers = new Map();
@@ -718,6 +734,13 @@ async function teapotSite() {
   assert.match(charHtml, /<p><span class="avatar" aria-hidden="true">O<\/span><strong>OCELOT<\/strong>｜뭐야<\/p>/);
   assert.ok(!charHtml.includes('{{char'), 'HTML 에 {{char:: 가 남지 않음');
   assert.match(api.serialize([{ role: 'AI', body: charBody, turn: 1 }], 'txt', '방', null, {}, undefined, '나', 'ko', { site: 'teapot' }), /^단역 센티넬｜"거칠게 굴고 간 모양이지\."$/m);
+  // 검수 #11: _ 이름도 목록에서 찾고, * 는 이름에서 뺀다. 썸네일은 AI 본문에만(유저 · 답 속 카드 아님)
+  const speakers2 = new Map();
+  assert.equal(api.teapotBody('{{char::단역_센티넬|안녕}}\n{{char::A*B*C|안녕}}', { cast, speakers: speakers2 }), '**단역 센티넬**｜안녕\n\n**ABC**｜안녕');
+  assert.deepEqual([...speakers2], [['단역 센티넬', 'https://example.com/a.png'], ['ABC', '']]);
+  const mixed = api.serialize([{ role: '유저', body: '**단역 센티넬**｜"유저가 쓴 줄"' }, { role: 'AI', body: '**ABC**｜안녕\n\n<div style="color:red"><p><strong>ABC</strong>｜카드</p></div>', turn: 1 }],
+    'html', '방', null, {}, undefined, '나', 'ko', { site: 'teapot', avatars: speakers2 });
+  assert.equal((mixed.match(/class="avatar"/g) || []).length, 1, '썸네일은 AI 본문의 화자 줄 하나에만');
   // teapotRows 에서 한꺼번에: 인사말 · 답 · 위젯 값의 {user}, 유저 명령어
   const meta = { oc_id: 'oc', oc_name: '송·피', start_setting_idx: 0, start_setting: { start_message: '*신규 사수 {user}.*\n\n<Board posts=\'[{"title": "{user} 목격"}]\' />' } };
   const rows = api.teapotRows({ messages: [{ id: 't1', index: 1, user_chat: '⟦cmd:커뮤⟧\n지시\n⟦/cmd⟧', selected_response: { response: '<Status who="{{user}}" />' } }], next_before_index: null },
