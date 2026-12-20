@@ -31,16 +31,35 @@ const READER_CLASS = /^(?:cracksafe-reader|wih-reader|cs-site-[a-z]+|wih-site-[a
 const OLD_NAME = /^(.+)_([^_]{1,6})_([^_]+)_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?: \(\d+\))?\.md$/;
 const SKIP_DIRS = new Set(['.obsidian', '.trash', '.git', 'node_modules']);
 
-// 머리(--- … ---)를 맨 윗줄 열쇠마다 덩어리로 자른다. 들여쓴 줄(  - 항목)은 앞 열쇠에 붙는다.
+// 맨 윗줄 열쇠. YAML 처럼 읽는다: 한글 · 공백이 든 이름(작품명: · 작품 이름:)도, 따옴표로 감싼 이름("인물 목록":)도 열쇠다.
+// 따옴표 없는 이름은 ': ' 또는 줄 끝의 ':' 앞까지. 예전처럼 영문 이름은 'key:값'(띄어쓰기 없음)도 받는다.
+const KEY_LINE = /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|([^\s#:'"?{}[\],&*!|>%@`-][^:#]*?))[ \t]*:(?:[ \t]+(.*)|)$/;
+const ASCII_KEY_LINE = /^([A-Za-z0-9_-]+)\s*:(.*)$/;
+function keyOf(line) {
+  const m = KEY_LINE.exec(line);
+  if (m) {
+    const key = m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : m[2] !== undefined ? m[2].replace(/''/g, "'") : m[3];
+    return { key, inline: (m[4] || '').trim() };
+  }
+  const a = ASCII_KEY_LINE.exec(line);
+  return a ? { key: a[1], inline: a[2].trim() } : null;
+}
+
+// 머리(--- … ---)를 맨 윗줄 열쇠마다 덩어리로 자른다. 들여쓴 줄(  - 항목) · 맨 앞 '- ' 목록 · 빈 줄은 앞 열쇠에 붙고,
+// 맨 윗줄 주석(#)은 따로 한 덩어리로 그대로 둔다. 열쇠로도 목록으로도 읽히지 않는 맨 윗줄이 있으면
+// 머리를 제대로 읽지 못한 것이니 null — 그 노트는 건드리지 않는다(잘못 읽고 고치면 속성이 사라진다).
 function splitFront(text) {
   const m = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
   if (!m) return null;
   const entries = [];
   for (const line of m[1].split('\n')) {
-    const key = /^([A-Za-z0-9_-]+)\s*:(.*)$/.exec(line);
-    if (key) entries.push({ key: key[1], inline: key[2].trim(), lines: [line] });
+    const key = /^[ \t]/.test(line) || !line.trim() || /^-(?:\s|$)/.test(line) ? null : keyOf(line);
+    if (key) entries.push({ key: key.key, inline: key.inline, lines: [line] });
+    else if (/^#/.test(line)) entries.push({ key: null, inline: '', lines: [line] });
+    else if (!/^[ \t]/.test(line) && line.trim() && !/^-(?:\s|$)/.test(line)) return null;   // 읽을 수 없는 맨 윗줄
     else if (entries.length) entries[entries.length - 1].lines.push(line);
-    else entries.push({ key: null, inline: '', lines: [line] });   // 열쇠 없는 앞 줄(주석 등)은 그대로
+    else if (!line.trim()) entries.push({ key: null, inline: '', lines: [line] });
+    else return null;   // 열쇠 없이 들여쓴 줄 · 목록으로 시작하는 머리
   }
   return { entries, body: text.slice(m[0].length) };
 }
@@ -123,22 +142,65 @@ function plan(root, { rename = false, clearAll = false } = {}) {
     const reader = fixed !== null || (!!byKey && isReader(byKey, classesOf(byKey.get('cssclasses'))));
     const target = rename && reader ? newName(path.basename(file)) : null;
     const to = target ? path.join(path.dirname(file), freeName(path.dirname(file), target, taken)) : null;
-    if (fixed !== null || to) changes.push({ file, text: fixed, to });
+    if (fixed !== null || to) changes.push({ file, text: fixed, to, original: text });
   }
   return changes;
 }
 
+// 없을 때만 false. 권한 · 잠김 같은 다른 오류는 '없음'이 아니라 멈춤이다.
+function exists(p) {
+  try { fs.lstatSync(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; }
+}
+function readNow(file) {
+  try { return fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+}
+// 미리 본 뒤에 달라졌는지: 노트 글이 바뀌었거나 없어졌으면, 새 이름 자리에 이미 무언가 있으면 그 노트는 어긋남.
+function staleOf({ file, to, original }) {
+  const now = readNow(file);
+  if (now !== original) return { file, why: now === null ? 'gone' : 'changed' };
+  if (to && exists(to)) return { file, to, why: 'taken' };
+  return null;
+}
+const ignoreGone = fn => { try { fn(); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+
+// 고치기. 먼저 모든 노트를 다시 읽어 미리 볼 때와 같은지, 새 이름 자리가 비었는지 본다 — 하나라도 어긋나면 아무것도 안 고친다.
+// 고치는 동안에도 노트마다 쓰기 직전 · 원본을 지우기 직전에 다시 보고, 그 사이 바뀐 노트는 건드리지 않고 conflicts 에 남긴다.
+// 이미 있는 파일은 덮어쓰지 않는다(새 이름 · 원본 보관 모두 'wx' / COPYFILE_EXCL).
+// 돌려주는 것: { backup: 원본 보관 폴더 | null, done: [고친 노트], conflicts: [{ file, why, to? }] }
 function apply(root, changes, stamp = new Date().toISOString().replace(/[:.]/g, '-')) {
+  const before = changes.map(staleOf).filter(Boolean);
+  if (before.length) return { backup: null, done: [], conflicts: before };
   const backup = path.join(root, '.wih-backup-' + stamp);
-  for (const { file, text, to } of changes) {
+  const done = [], conflicts = [];
+  for (const change of changes) {
+    const { file, text, to, original } = change;
+    const late = staleOf(change);
+    if (late) { conflicts.push(late); continue; }
     const keep = path.join(backup, path.relative(root, file));
     fs.mkdirSync(path.dirname(keep), { recursive: true });
-    fs.copyFileSync(file, keep);
-    if (text !== null) { const temp = file + '.wih-tmp'; fs.writeFileSync(temp, text); fs.renameSync(temp, file); }
-    if (to) fs.renameSync(file, to);
+    fs.copyFileSync(file, keep, fs.constants.COPYFILE_EXCL);
+    // 새 글을 옆에 먼저 쓰고(새 이름이면 그 자리, 아니면 임시 파일), 원본이 그대로인지 한 번 더 본 뒤에 바꾼다.
+    const next = to || `${file}.wih-tmp-${process.pid}-${Date.now()}-${done.length}`;
+    try {
+      if (text !== null) fs.writeFileSync(next, text, { flag: 'wx' });
+      else fs.copyFileSync(file, next, fs.constants.COPYFILE_EXCL);
+    } catch (e) {
+      if (e.code === 'EEXIST') { conflicts.push({ file, to, why: 'taken' }); continue; }
+      throw e;
+    }
+    if (readNow(file) !== original) {
+      ignoreGone(() => fs.unlinkSync(next));   // 방금 이 도구가 만든 파일만 걷는다
+      conflicts.push({ file, why: 'changed' });
+      continue;
+    }
+    if (to) fs.unlinkSync(file);
+    else fs.renameSync(next, file);
+    done.push(file);
   }
-  return backup;
+  return { backup: done.length ? backup : null, done, conflicts };
 }
+
+const WHY = { changed: '미리 본 뒤에 글이 바뀜', gone: '미리 본 뒤에 없어짐', taken: '새 이름 자리에 이미 파일이 있음' };
 
 function main(argv) {
   const FLAGS = ['--write', '--rename', '--clear-all'];
@@ -158,10 +220,16 @@ function main(argv) {
   }
   if (!changes.length) { console.log('고칠 노트가 없어요.'); return 0; }
   if (!write) { console.log(`\n${changes.length}개 노트가 바뀔 예정이에요. 실제로 바꾸려면 --write 를 붙여 다시 돌려 주세요.`); return 0; }
-  const backup = apply(root, changes);
-  console.log(`\n${changes.length}개 노트를 고쳤어요. 원본은 ${path.relative(root, backup)} 에 있어요.`);
+  const { backup, done, conflicts } = apply(root, changes);
+  const list = conflicts.map(c => `  ${WHY[c.why]}: ${path.relative(root, c.file)}${c.to ? ' → ' + path.relative(root, c.to) : ''}`).join('\n');
+  if (!done.length && conflicts.length) {
+    console.error(`\n미리 본 뒤에 달라진 노트가 있어서 아무것도 안 고쳤어요. 다시 돌려 주세요.\n${list}`);
+    return 1;
+  }
+  console.log(`\n${done.length}개 노트를 고쳤어요. 원본은 ${path.relative(root, backup)} 에 있어요.`);
+  if (conflicts.length) { console.error(`고치는 사이 달라진 ${conflicts.length}개는 건드리지 않았어요.\n${list}`); return 1; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { migrateText, newName, plan, apply, main, OLD_NAME };
+module.exports = { migrateText, splitFront, newName, plan, apply, main, OLD_NAME };
