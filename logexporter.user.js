@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.11
+// @version      1.12.12
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.11';
+  const EXPORTER = 'crack-turn-export 1.12.12';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -1095,9 +1095,10 @@
   <script type="application/json" id="wih-react">${json(offline.react)}</script>`
     : `<script type="application/json" id="wih-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
   ${jsx.scripts || ''}`}
+  ${jsx.groups?.length ? `<script type="application/json" id="wih-groups">${json(jsx.groups)}</script>` : ''}
   <script>${jsx.script || ''}</script>` : '';
     const policy = usesJsx
-      ? "default-src 'none'; style-src 'unsafe-inline' https:; img-src https: http: data:; font-src https: data:; script-src 'unsafe-inline' 'unsafe-eval'" + (offline ? '' : ' https://unpkg.com') + "; frame-src 'self'; base-uri 'none'; form-action 'none'"
+      ? "default-src 'none'; style-src 'unsafe-inline' https:; img-src https: http: data:; font-src https: data:; script-src 'unsafe-inline' 'unsafe-eval'" + (offline ? '' : ' https://unpkg.com') + "; script-src-attr 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'"
       : "default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; base-uri 'none'; form-action 'none'";
     return `<!doctype html>
 <html lang="${escape(tr(lang, 'html.lang'))}">
@@ -2940,7 +2941,7 @@ ${transcript}
     const session = await teapotToken();
     if (session.expirationTime && session.expirationTime < Date.now()) throw Error(t('err.t.expired'));
     const response = await plaitoonRequest('https://api.teapotchat.com/v1/' + base + path,
-      { credentials: 'omit', headers: { Authorization: 'Bearer ' + session.accessToken } }, 'err.t.timeout');
+      { credentials: 'omit', redirect: 'error', headers: { Authorization: 'Bearer ' + session.accessToken } }, 'err.t.timeout');
     if (response.status === 401) throw Error(t('err.t.expired'));
     if (response.status !== 200) throw Error(t('err.t.status', { n: response.status }));
     try { return await response.json(); } catch { throw Error(t('err.t.format')); }
@@ -2991,12 +2992,47 @@ ${transcript}
     return teapotRows(page, teapotCache.meta, { names: teapotCache.names, user: teapotCache.persona, cast: teapotCache.cast, speakers: teapotCache.speakers });
   }
 
+  // 고른 구간에서 쓰는 위젯과, 그 코드가 이름으로 참조하는 다른 위젯을 따라간다.
+  // 주석·문자열도 포함해 넉넉하게 잡는다. 동적 전역 조회는 원래 목록을 통째로 유지한다.
+  function widgetPlan(components, widgets) {
+    const codeByName = new Map(components.map(c => [c.name, c.code]));
+    const refs = new Map(), all = { components, groups: [] };
+    if (codeByName.size !== components.length || codeByName.size < 2) return all;
+    // 쓰이지 않은 긴 코드까지 훑지 않도록 이름을 만났을 때 한 번만 찾는다.
+    function dependencies(name) {
+      if (refs.has(name)) return refs.get(name);
+      const code = codeByName.get(name);
+      if (/\b(?:window|self|globalThis|this)\s*(?:\?\.)?\s*\[|\b(?:eval|Function)\s*\(|\\u/.test(code)) return null;
+      const deps = new Set();
+      for (const [word] of code.matchAll(/[A-Za-z_]\w*/g)) if (codeByName.has(word)) deps.add(word);
+      refs.set(name, deps);
+      return deps;
+    }
+    const roots = new Set(widgets.map(w => w.name)), used = new Set(), groups = [];
+    for (const root of roots) {
+      if (!codeByName.has(root)) return all;
+      const needed = new Set([root]);
+      // Set 순회 중 추가한 이름도 방문한다. 순환 참조도 이름마다 한 번만 본다.
+      for (const name of needed) {
+        used.add(name);
+        const deps = dependencies(name);
+        if (!deps) return all;
+        for (const dep of deps) needed.add(dep);
+      }
+      groups.push([root, [...needed]]);
+    }
+    return { components: components.filter(c => used.has(c.name)), groups: groups.length > 1 ? groups : [] };
+  }
+
   // 티팟 JSX 위젯을 내보낸 HTML 안에서 되살리는 두 조각. 티팟 화면과 같은 방식이다:
   //   바깥 문서가 Babel 로 위젯 코드와 태그를 한 번씩 컴파일해 iframe 에 보낸다.
   //   iframe(sandbox="allow-scripts", 출처 없음)은 React 18 로 그리고 제 높이를 알려 준다.
   // 코드를 못 받거나 그리다 실패하면 iframe 안에 미리 넣어 둔 값 표가 그대로 남는다.
   const JSX_CDN = 'https://unpkg.com/';
-  const JSX_PAGE_LIBS = '<script src="' + JSX_CDN + '@babel/standalone@7.26.4/babel.min.js" crossorigin="anonymous"></script>';
+  const JSX_BABEL = JSX_CDN + '@babel/standalone@7.26.4/babel.min.js';
+  const JSX_RUNTIME = ['react@18.3.1/umd/react.production.min.js', 'react-dom@18.3.1/umd/react-dom.production.min.js'].map(file => JSX_CDN + file);
+  const jsxLibrary = url => '<script src="' + url + '" crossorigin="anonymous"></script>';
+  const JSX_PAGE_LIBS = jsxLibrary(JSX_BABEL);
   const JSX_PAGE_SCRIPT = `(() => {
   let lib = null, react;
   const source = () => { try { return JSON.parse(document.getElementById('wih-jsx').textContent); } catch { return []; } };
@@ -3006,13 +3042,23 @@ ${transcript}
     return react;
   };
   const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
-  const frameOf = win => [...document.querySelectorAll('iframe.widget-jsx')].find(f => f.contentWindow === win);
+  // 본문이 끝난 뒤 한 번만 색인한다. 높이가 바뀔 때마다 모든 틀을 훑지 않는다.
+  const frames = new Map();
+  for (const frame of document.querySelectorAll('iframe.widget-jsx[sandbox="allow-scripts"]')) {
+    const register = () => { if (frame.contentWindow) frames.set(frame.contentWindow, frame); };
+    register();
+    if (!frame.contentWindow) frame.addEventListener('load', register, { once: true });
+  }
+  let groups;
+  try { groups = new Map(JSON.parse(document.getElementById('wih-groups')?.textContent || '[]')); }
+  catch { groups = new Map(); }
+  const bundles = new Map();
   addEventListener('message', event => {
-    const data = event.data, frame = frameOf(event.source);
-    if (!frame || !data || typeof data !== 'object') return;
+    const data = event.data, frame = frames.get(event.source);
+    if (!frame || frame.contentWindow !== event.source || !data || typeof data !== 'object') return;
     if (data.type === 'wih-widget-height') {
-      const h = Number(data.height);
-      if (h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
+      const h = data.height;
+      if (Number.isFinite(h) && h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
     } else if (data.type === 'wih-widget-ready') {
       if (data.needReact && !reactText()) return;   // 틀이 아직 unpkg 의 React 를 읽는 중: 준비되면 다시 묻는다
       try {
@@ -3023,10 +3069,14 @@ ${transcript}
             try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
           });
           else return;   // Babel 을 아직 읽는 중: 틀이 다시 묻는다
+          for (const [name, deps] of groups) {
+            const needed = new Set(deps);
+            bundles.set(name, lib.filter((_, i) => needed.has(parts[i].name)));
+          }
         }
-        let widget = null;
-        try { widget = JSON.parse(frame.dataset.widget); } catch {}
-        event.source.postMessage({ type: 'wih-widget-code', lib, widget, react: data.needReact ? reactText() : null }, '*');
+        const widget = JSON.parse(frame.dataset.widget);
+        const code = groups.size ? bundles.get(widget.name) : lib;
+        if (code) event.source.postMessage({ type: 'wih-widget-code', lib: code, widget, react: data.needReact ? reactText() : null }, '*');
       } catch (error) { console.warn('[widget]', error); }
     }
   });
@@ -3035,8 +3085,7 @@ ${transcript}
 <style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;color:#e5e5e5;font:13px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 .widget-props{border-collapse:collapse}.widget-props caption{text-align:start;font-weight:700;opacity:.7}
 .widget-props th,.widget-props td{padding:2px 8px;border:1px solid #555;text-align:start;vertical-align:top}</style>`;
-  const JSX_REACT = `<script src="${JSX_CDN}react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
-<script src="${JSX_CDN}react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>`;
+  const JSX_REACT = JSX_RUNTIME.map(jsxLibrary).join('\n');
   // 위젯 코드가 기대하는 전역: React 훅, 채팅 보내기(저장본에선 아무 일도 안 함), 직전 메시지
   const JSX_GLOBALS = `for (const name of ['useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'useReducer', 'useContext',
     'useLayoutEffect', 'useId', 'useTransition', 'useDeferredValue', 'useSyncExternalStore']) {
@@ -3045,7 +3094,11 @@ ${transcript}
   self.sendToChat = self.sendToReroll = () => {};
   self.getPrevUserMessage = self.getPrevCharMessage = () => '';`;
   // 저장할 때 한 번: 숨은 sandbox iframe 에서 위젯을 모두 그려 HTML 로 돌려받는다(스크립트는 저장본에 남기지 않는다).
-  const JSX_RENDER_PAGE = `<!doctype html><html><head>${JSX_HEAD}</head><body>
+  // 미리 그리는 동안에는 지정한 라이브러리만 받는다. 원격 그림 주소는 저장하되 여기서는 로드하지 않는다.
+  const JSX_RENDER_PAGE = `<!doctype html><html><head>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src data: blob:; script-src 'unsafe-inline' 'unsafe-eval' ${JSX_BABEL} ${JSX_RUNTIME.join(' ')}; script-src-attr 'none'; connect-src ${JSX_RUNTIME.join(' ')}">
+${JSX_HEAD}</head><body>
 ${JSX_REACT}
 ${JSX_PAGE_LIBS}
 <script>(() => {
@@ -3124,8 +3177,8 @@ ${JSX_PAGE_LIBS}
     if (data.react) {
       const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
       try {
-        react = await Promise.all(${JSON.stringify(['react@18.3.1/umd/react.production.min.js', 'react-dom@18.3.1/umd/react-dom.production.min.js'])}
-          .map(path => fetch(${JSON.stringify('https://unpkg.com/')} + path, { signal: stop.signal }).then(r => r.ok ? r.text() : Promise.reject(Error(r.status)))));
+        react = await Promise.all(${JSON.stringify(JSX_RUNTIME)}
+          .map(url => fetch(url, { signal: stop.signal, credentials: 'omit', redirect: 'error' }).then(r => r.ok ? r.text() : Promise.reject(Error(r.status)))));
       } catch { react = null; } finally { clearTimeout(timer); }
     }
     parent.postMessage({ type: 'wih-rendered', html: out, compiled, react }, '*');
@@ -3467,7 +3520,7 @@ ${offline ? '' : JSX_REACT}
       || document.title.trim() || t('title.fallback');
   }
 
-  async function download(rows, format, range, matchHUD, repair, characterName) {
+  async function download(rows, format, range, matchHUD, repair, characterName, active) {
     const title = exportTitle();
     // 내 캐릭터 이름 칸이 비었으면 티팟 페르소나 이름(MD 는 이름을 쓰지 않는다)
     if (format !== 'md' && !characterName?.trim() && TEAPOT && teapotCache?.room === room && teapotCache.persona) characterName = teapotCache.persona;
@@ -3480,7 +3533,13 @@ ${offline ? '' : JSX_REACT}
       htmlColors: format === 'html' ? savedHtmlColors() : null };
     if ((format === 'html' || format === 'md') && opts.jsx && opts.widgets) {
       const widgets = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx'));
-      if (widgets.length) { message(t('widget.drawing')); opts.jsx.rendered = await teapotPrerender(components, widgets, 30000, format === 'html'); }
+      if (widgets.length) {
+        message(t('widget.drawing'));
+        const plan = widgetPlan(components, widgets);
+        Object.assign(opts.jsx, plan);
+        opts.jsx.rendered = await teapotPrerender(plan.components, widgets, 30000, format === 'html');
+        active();   // 미리 그리는 사이 다른 방으로 옮겼으면 이전 방의 저장을 중단한다.
+      }
     }
     const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang, opts)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
@@ -3626,7 +3685,8 @@ ${offline ? '' : JSX_REACT}
       const short = row => label(row, lang).replace(' · ', '');
       const fromLabel = action === 'all' ? t(endSelection ? 'file.fromStart' : 'file.all') : t('file.from', { label: short(named || selectedRows[0]) });
       const range = endSelection ? fromLabel + '-' + t('file.to', { label: short(selectedRows.at(-1)) }) : fromLabel;
-      const stats = await download(rows, format, range, matchHUD, repair, characterName);
+      const stats = await download(rows, format, range, matchHUD, repair, characterName, active);
+      active();
       message(summary(rows.length, format, stats, lang));
     } catch (e) { if (generation === version && roomId() === id) message(e.message); }
     finally { if (generation === version) { busy = false; update(); } }

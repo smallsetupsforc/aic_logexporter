@@ -27,6 +27,63 @@ const noRepairs = { join: false, images: false, fences: false, inline: false };
 const render = (rows, repair = allRepairs, stats) => api.readerMarkdown(rows, '테스트용', null, stats, repair);
 const headings = markdown => markdown.split('\n').filter(line => line.startsWith('###### '));
 
+// 실제로 생성하는 바깥 스크립트를 실행해 틀이 받는 코드와 높이 갱신을 본다.
+function widgetBundles() {
+  const start = source.indexOf('  function widgetPlan(');
+  const end = source.indexOf('  function teapotPrerender(', start);
+  const { widgetPlan, JSX_PAGE_SCRIPT, JSX_RENDER_PAGE } = vm.runInNewContext(
+    source.slice(start, end) + '\n({ widgetPlan, JSX_PAGE_SCRIPT, JSX_RENDER_PAGE })');
+  const components = [
+    { name: 'Label', code: 'function Label(){return <Icon/>}' },
+    { name: 'Unused', code: 'function Unused(){}' },
+    { name: 'Board', code: 'function Board(){return <Label/>}' },
+    { name: 'Icon', code: 'function Icon(){return Label}' },
+    { name: 'Clock', code: 'function Clock(){}' },
+  ];
+  const widgets = [{ name: 'Board' }, { name: 'Clock' }, { name: 'Board' }];
+  const plan = widgetPlan(components, widgets);
+  assert.deepEqual(plan.components.map(c => c.name), ['Label', 'Board', 'Icon', 'Clock']);
+  assert.equal(plan.groups.length, 2);
+  assert.equal(widgetPlan(components, [widgets[1]]).components.length, 1);
+  const dynamic = [...components, { name: 'Dynamic', code: 'function Dynamic(p){return self[p.name]}' }];
+  assert.equal(widgetPlan(dynamic, [{ name: 'Dynamic' }]).components.length, dynamic.length);
+  assert.equal(widgetPlan(components, [{ name: 'Unknown' }]).components, components);
+  assert.match(JSX_RENDER_PAGE, /default-src 'none';[^"]*img-src data: blob:;[^"]*script-src-attr 'none'; connect-src https:\/\/unpkg\.com\/react@/);
+  assert.match(JSX_RENDER_PAGE, /name="referrer" content="no-referrer"/);
+  new vm.Script(JSX_RENDER_PAGE.split('<script>')[1].split('</script>')[0]);
+  for (const packed of [true, false]) {
+    let onMessage, scans = 0;
+    const data = {
+      'wih-jsx': packed ? plan.components.map(({ name }) => ({ name, compiled: name })) : plan.components,
+      'wih-groups': plan.groups,
+    };
+    const seen = [];
+    const frames = widgets.map(widget => ({
+      contentWindow: { postMessage: msg => seen.push(Array.from(msg.lib)) },
+      dataset: { widget: JSON.stringify(widget) }, style: {},
+    }));
+    vm.runInNewContext(JSX_PAGE_SCRIPT, {
+      document: {
+        querySelectorAll() { scans++; return frames; },
+        getElementById: id => ({ textContent: JSON.stringify(data[id]) }),
+      },
+      Babel: { transform: code => ({ code: /function (\w+)/.exec(code)[1] }) },
+      addEventListener: (_, handler) => { onMessage = handler; },
+    });
+    const ready = { type: 'wih-widget-ready' };
+    onMessage({ data: ready, source: { postMessage: () => assert.fail('등록하지 않은 틀') } });
+    for (const frame of frames) {
+      onMessage({ data: ready, source: frame.contentWindow });
+      onMessage({ data: { type: 'wih-widget-height', height: 9000 }, source: frame.contentWindow });
+      onMessage({ data: { type: 'wih-widget-height', height: '1' }, source: frame.contentWindow });
+      assert.equal(frame.style.blockSize, '6000px');
+    }
+    assert.equal(scans, 1);
+    assert.deepEqual(seen, [['Label', 'Board', 'Icon'], ['Clock'], ['Label', 'Board', 'Icon']]);
+  }
+}
+widgetBundles();
+
 async function test() {
   // 언어: 브라우저 언어 목록에서 지원하는 첫 언어, 없으면 영어. 직접 고른 값이 먼저.
   assert.equal(api.pickLang('auto', ['ko-KR', 'en-US']), 'ko');
@@ -358,6 +415,19 @@ async function test() {
   scope.end = { id: 'extra' };
   await api.run('from');
   assert.deepEqual(exported.at(-1).ids, ['t75']);
+
+  // 실제 download 함수에서 비동기 미리 그리기가 끝나면 방을 다시 확인해야 한다.
+  let moved = false;
+  const download = vm.runInNewContext(
+    source.slice(source.indexOf('  async function download('), source.indexOf('  function update()')) + '\ndownload', {
+      TEAPOT: true, room: 'one', teapotCache: { room: 'one', components: [{}] }, TURN_BUBBLE: false,
+      exportTitle: () => '등대', widgetsOff: () => false, diagnosticsOn: () => false,
+      jsxFrame() {}, JSX_PAGE_SCRIPT: '', JSX_PAGE_LIBS: '', message() {}, t() {}, widgetPlan: components => ({ components }),
+      async teapotPrerender() { moved = true; return new Map(); },
+    });
+  await assert.rejects(download([{ role: 'AI', widgets: [{ kind: 'jsx' }] }], 'md', '', null, {}, '', () => {
+    if (moved) throw Error('다른 방으로 이동');
+  }), /다른 방으로 이동/);
 
   await plaitoon();
   await teapot();
