@@ -383,6 +383,12 @@ function securityAndPerf() {
   assert.equal(api.safeWidgetHtml('<style>.a{color:red}</style><div>hi</div>', { allowStyle: true }), '<style>.a{color:red}</style><div>hi</div>', '프리렌더 sandbox 용 allowStyle');
   assert.equal(api.safeWidgetHtml('<div style="width:expression(alert(1))">hi</div>'), '<div>hi</div>');
   assert.equal(api.safeWidgetHtml('<img srcset="https://a.example/1.png 1x, javascript:alert(1) 2x">'), '<img>');
+  // noembed · noframes 는 브라우저가 안을 글로 읽는다 → 속성 안의 닫는 태그로 빠져나가지 못하게 통째로 뺀다
+  assert.ok(!/onerror/i.test(api.safeWidgetHtml('<noembed><img title="</noembed><img src=x onerror=alert(1)>"></noembed>')));
+  assert.ok(!/onerror/i.test(api.safeWidgetHtml('<noframes><b title="</noframes><img src=x onerror=alert(1)>"></noframes>')));
+  // allowStyle: svg 안의 <style> 은 태그로 읽힌다 → <style> 글 속 '<' 는 CSS 이스케이프로
+  assert.equal(api.safeWidgetHtml('<svg><style>.a{}<img src=x onerror=alert(1)></style></svg>', { allowStyle: true }), '<svg><style>.a{}\\3c img src=x onerror=alert(1)></style></svg>');
+  assert.ok(!/<img/i.test(api.safeWidgetHtml('<svg><style><img src=x onerror=alert(1)>', { allowStyle: true })));
 
   // 2. 프로토타입 키 충돌 방어 (htmlText · tpProps · plaitoonAssets · tr)
   assert.equal(api.htmlText('<div>&constructor; &toString;</div>'), '&constructor; &toString;');

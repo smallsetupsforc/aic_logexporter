@@ -2042,7 +2042,7 @@ ${transcript}
   // allowStyle: 저장본 바깥 문서에선 <style> 을 내용까지 빼고, sandbox iframe 프리렌더(teapotPrerender)에서만 허용한다.
   const VOID_TAGS = new Set(['area', 'br', 'col', 'hr', 'img', 'source', 'track', 'wbr', 'input']);
   const DROP_WHOLE_SET = new Set([
-    'script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'noscript', 'template', 'title',
+    'script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'noscript', 'noembed', 'noframes', 'template', 'title',
     'textarea', 'xmp', 'plaintext', 'math', 'foreignobject', 'animate', 'set', 'animatemotion',
     'animatetransform', 'mpath', 'handler'
   ]);
@@ -2082,6 +2082,9 @@ ${transcript}
     const cleaned = decodeAttrValue(rawValue.replace(/^["']|["']$/g, '')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/[\x00-\x1f\x7f]+/g, '');
     return !/(?:expression\s*\(|(?:java|vb)script\s*:|-moz-binding\s*:|behavior\s*:)/i.test(cleaned);
   }
+  // <style> 안 글은 그대로 옮기되 '<' 는 CSS 이스케이프로 바꾼다. svg · math 안의 <style> 은 브라우저가 글이 아니라 태그로 읽어
+  // (<svg><style><img onerror=…>) 거르지 않은 태그가 살아날 수 있다. CSS 에서 '<' 는 글 안에서만 쓰여 \3c 로 같은 뜻이 된다.
+  const rawCss = text => text.replace(/</g, '\\3c ');
   function safeWidgetHtml(html, { allowStyle = false } = {}) {
     const s = String(html ?? ''), n = s.length, stack = [];
     let out = '', i = 0, skipUntil = '', rawKeep = '';
@@ -2114,12 +2117,12 @@ ${transcript}
       if (rawKeep) {
         const hit = findCloseTag(i, rawKeep);
         if (hit) {
-          out += s.slice(i, hit.start) + '</' + rawKeep + '>';
+          out += rawCss(s.slice(i, hit.start)) + '</' + rawKeep + '>';
           const at = stack.lastIndexOf(rawKeep);
           if (at >= 0) stack.length = at;
           i = hit.after;
         } else {
-          out += s.slice(i);
+          out += rawCss(s.slice(i));
           i = n;
         }
         rawKeep = '';
