@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.4
+// @version      1.12.11
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.4';
+  const EXPORTER = 'crack-turn-export 1.12.11';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -101,8 +101,17 @@
       'err.r.timeout': '로판AI 응답 시간이 초과됐어. 다시 시도해 줘.',
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
+      'colors.summary': 'HTML 색', 'colors.background': '바탕', 'colors.narration': '지문', 'colors.dialogue': '대사', 'colors.user': '유저대사', 'colors.userNarration': '유저지문',
+      'colors.tabs': '고를 색', 'colors.sv': '채도와 밝기 (방향키로 조절)', 'colors.hue': '색상', 'colors.hex': '헥스 코드', 'colors.compare': '위: 지금 색 · 아래: 확인했던 색',
+      'colors.favs': '즐겨찾는 색', 'colors.saveFav': '★ 지금 색 저장', 'colors.edit': '편집', 'colors.editDone': '편집 끝',
+      'colors.revert': '되돌리기', 'colors.import': '가져오기', 'colors.ok': '확인', 'colors.revert.title': '확인했던 색으로', 'colors.import.title': '이 사이트에 지정된 색을 전부 가져오기',
+      'colors.slotEmpty': '빈 칸 {n}: 누르면 지금 색 저장', 'colors.slot': '즐겨찾기 {n}: {hex}',
+      'colors.n.saved': '{hex} 를 {n}번 칸에 저장했어.', 'colors.n.replaced': '{n}번 칸을 {hex} 로 바꿨어.', 'colors.n.cleared': '{n}번 칸을 비웠어.',
+      'colors.n.dup': '이미 저장된 색이야.', 'colors.n.full': '칸이 다 찼어. 바꿀 칸을 눌러 줘.', 'colors.n.editHint': '칸을 누르면 지금 색으로 바뀌고, × 를 누르면 비워져.',
+      'colors.n.reverted': '확인했던 색으로 되돌렸어.', 'colors.n.importing': '사이트 색을 읽는 중…', 'colors.n.imported': '이 사이트에 지정된 색을 가져왔어.',
+      'colors.n.partial': '못 읽은 칸은 사이트 기본값을 넣었어.', 'colors.n.applied': 'HTML 로 저장할 때 이 색을 써.', 'colors.n.auto': '아직 확인 전이라 HTML 은 사이트 색 그대로 저장돼.', 'colors.n.storeFail': '이 브라우저에 색을 저장하지 못했어.',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
-      'widget.item': '항목', 'widget.value': '내용', 'widget.turn': '턴', 'widget.when': '일시', 'widget.weather': '날씨', 'widget.place': '장소', 'widget.offline': '위젯은 저장한 때의 모습입니다. 인터넷이 연결돼 있으면 다시 그려져 버튼도 움직입니다.', 'widget.drawing': '위젯 그리는 중…',
+      'widget.item': '항목', 'widget.value': '내용', 'widget.turn': '턴', 'widget.when': '일시', 'widget.weather': '날씨', 'widget.place': '장소', 'widget.offline': '위젯은 저장한 때의 모습입니다. 인터넷이 연결돼 있으면 다시 그려져 버튼도 움직입니다.', 'widget.packed': '위젯을 그리는 코드가 이 파일 안에 있어 인터넷 없이도 다시 그려지고 버튼이 움직입니다.', 'widget.drawing': '위젯 그리는 중…',
       'sum.saved': '{n}개 메시지 저장', 'sum.lines': '대사 {n}줄 ({parts})', 'sum.switch': '글리프 전환 {n}회',
       'sum.repair': '복구 {parts}', 'sum.join': '이어쓰기 {n}', 'sum.fences': '코드블록 {n}',
       'sum.inline': '대사·강조 {n}', 'sum.images': '이미지 링크 {n}',
@@ -170,8 +179,17 @@
       'err.r.timeout': 'Rofan AI took too long to respond. Try again.',
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
+      'colors.summary': 'HTML colors', 'colors.background': 'Page', 'colors.narration': 'Narr.', 'colors.dialogue': 'Speech', 'colors.user': 'You', 'colors.userNarration': 'Your narr.',
+      'colors.tabs': 'Color to edit', 'colors.sv': 'Saturation and brightness (arrow keys)', 'colors.hue': 'Hue', 'colors.hex': 'Hex code', 'colors.compare': 'Top: current · bottom: confirmed',
+      'colors.favs': 'Favorites', 'colors.saveFav': '★ Save current', 'colors.edit': 'Edit', 'colors.editDone': 'Done',
+      'colors.revert': 'Revert', 'colors.import': 'Import', 'colors.ok': 'OK', 'colors.revert.title': 'Back to the confirmed colors', 'colors.import.title': 'Import every color this site uses',
+      'colors.slotEmpty': 'Empty slot {n}: tap to save the current color', 'colors.slot': 'Favorite {n}: {hex}',
+      'colors.n.saved': 'Saved {hex} to slot {n}.', 'colors.n.replaced': 'Slot {n} is now {hex}.', 'colors.n.cleared': 'Cleared slot {n}.',
+      'colors.n.dup': 'That color is already saved.', 'colors.n.full': 'All slots are full. Tap one to replace it.', 'colors.n.editHint': 'Tap a slot to replace it, or × to clear it.',
+      'colors.n.reverted': 'Back to the confirmed colors.', 'colors.n.importing': 'Reading the site colors…', 'colors.n.imported': 'Imported this site\'s colors.',
+      'colors.n.partial': 'Colors that couldn\'t be read use the site defaults.', 'colors.n.applied': 'HTML saves will use these colors.', 'colors.n.auto': 'Not confirmed yet, so HTML keeps the site colors.', 'colors.n.storeFail': 'Couldn\'t save the colors in this browser.',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
-      'widget.item': 'Item', 'widget.value': 'Value', 'widget.turn': 'Turn', 'widget.when': 'Date & time', 'widget.weather': 'Weather', 'widget.place': 'Place', 'widget.offline': 'Widgets show as they were when saved. When you are online they are redrawn and their buttons work.', 'widget.drawing': 'Drawing widgets…',
+      'widget.item': 'Item', 'widget.value': 'Value', 'widget.turn': 'Turn', 'widget.when': 'Date & time', 'widget.weather': 'Weather', 'widget.place': 'Place', 'widget.offline': 'Widgets show as they were when saved. When you are online they are redrawn and their buttons work.', 'widget.packed': 'The widget code is inside this file, so widgets are redrawn and their buttons work even offline.', 'widget.drawing': 'Drawing widgets…',
       'sum.saved': 'Saved {n} messages', 'sum.lines': 'Dialogue: {n} lines ({parts})', 'sum.switch': 'glyph switches: {n}',
       'sum.repair': 'Repaired: {parts}', 'sum.join': 'continuations {n}', 'sum.fences': 'code blocks {n}',
       'sum.inline': 'quotes/emphasis {n}', 'sum.images': 'image links {n}',
@@ -239,8 +257,17 @@
       'err.r.timeout': 'ロファンAI の応答がタイムアウトしました。もう一度試してください。',
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
+      'colors.summary': 'HTMLの色', 'colors.background': '背景', 'colors.narration': '地の文', 'colors.dialogue': '台詞', 'colors.user': '自分の台詞', 'colors.userNarration': '自分の地の文',
+      'colors.tabs': '選ぶ色', 'colors.sv': '彩度と明るさ (矢印キーで調整)', 'colors.hue': '色相', 'colors.hex': 'カラーコード', 'colors.compare': '上: 今の色 · 下: 確定した色',
+      'colors.favs': 'お気に入りの色', 'colors.saveFav': '★ 今の色を保存', 'colors.edit': '編集', 'colors.editDone': '編集終了',
+      'colors.revert': '元に戻す', 'colors.import': '読み込む', 'colors.ok': '確定', 'colors.revert.title': '確定した色に戻す', 'colors.import.title': 'このサイトで指定された色をすべて読み込む',
+      'colors.slotEmpty': '空き {n}: 押すと今の色を保存', 'colors.slot': 'お気に入り {n}: {hex}',
+      'colors.n.saved': '{hex} を {n} 番に保存したよ。', 'colors.n.replaced': '{n} 番を {hex} に変えたよ。', 'colors.n.cleared': '{n} 番を空にしたよ。',
+      'colors.n.dup': 'もう保存されている色だよ。', 'colors.n.full': 'いっぱいだよ。置き換える枠を押してね。', 'colors.n.editHint': '枠を押すと今の色に、× を押すと空になるよ。',
+      'colors.n.reverted': '確定した色に戻したよ。', 'colors.n.importing': 'サイトの色を読んでいるよ…', 'colors.n.imported': 'このサイトで指定された色を読み込んだよ。',
+      'colors.n.partial': '読めなかった色はサイトの既定値にしたよ。', 'colors.n.applied': 'HTML で保存するときこの色を使うよ。', 'colors.n.auto': 'まだ確定していないので、HTML はサイトの色のまま保存されるよ。', 'colors.n.storeFail': 'このブラウザに色を保存できなかったよ。',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
-      'widget.item': '項目', 'widget.value': '内容', 'widget.turn': 'ターン', 'widget.when': '日時', 'widget.weather': '天気', 'widget.place': '場所', 'widget.offline': 'ウィジェットは保存したときの姿です。オンラインのときは描き直され、ボタンも動きます。', 'widget.drawing': 'ウィジェットを描いています…',
+      'widget.item': '項目', 'widget.value': '内容', 'widget.turn': 'ターン', 'widget.when': '日時', 'widget.weather': '天気', 'widget.place': '場所', 'widget.offline': 'ウィジェットは保存したときの姿です。オンラインのときは描き直され、ボタンも動きます。', 'widget.packed': 'ウィジェットを描くコードがこのファイルに入っているので、オフラインでも描き直され、ボタンも動きます。', 'widget.drawing': 'ウィジェットを描いています…',
       'sum.saved': '{n}件のメッセージを保存', 'sum.lines': '台詞 {n}行（{parts}）', 'sum.switch': 'グリフ切替 {n}回',
       'sum.repair': '修復 {parts}', 'sum.join': '続き {n}', 'sum.fences': 'コードブロック {n}',
       'sum.inline': '台詞・強調 {n}', 'sum.images': '画像リンク {n}',
@@ -308,8 +335,17 @@
       'err.r.timeout': 'Rofan AI 响应超时。请重试。',
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
+      'colors.summary': 'HTML 颜色', 'colors.background': '背景', 'colors.narration': '旁白', 'colors.dialogue': '对白', 'colors.user': '我的对白', 'colors.userNarration': '我的旁白',
+      'colors.tabs': '要选的颜色', 'colors.sv': '饱和度和亮度 (方向键调整)', 'colors.hue': '色相', 'colors.hex': '十六进制色码', 'colors.compare': '上: 当前颜色 · 下: 已确认的颜色',
+      'colors.favs': '常用颜色', 'colors.saveFav': '★ 保存当前颜色', 'colors.edit': '编辑', 'colors.editDone': '完成',
+      'colors.revert': '还原', 'colors.import': '导入', 'colors.ok': '确认', 'colors.revert.title': '回到已确认的颜色', 'colors.import.title': '导入本网站设定的全部颜色',
+      'colors.slotEmpty': '空位 {n}: 点一下保存当前颜色', 'colors.slot': '常用 {n}: {hex}',
+      'colors.n.saved': '已把 {hex} 存到第 {n} 格。', 'colors.n.replaced': '第 {n} 格已换成 {hex}。', 'colors.n.cleared': '已清空第 {n} 格。',
+      'colors.n.dup': '这个颜色已经存过了。', 'colors.n.full': '格子满了。点一格来替换。', 'colors.n.editHint': '点格子换成当前颜色，点 × 清空。',
+      'colors.n.reverted': '已回到确认过的颜色。', 'colors.n.importing': '正在读取网站颜色…', 'colors.n.imported': '已导入本网站设定的颜色。',
+      'colors.n.partial': '读不到的颜色用了网站默认值。', 'colors.n.applied': '保存 HTML 时会用这些颜色。', 'colors.n.auto': '还没确认，HTML 会沿用网站颜色。', 'colors.n.storeFail': '没能在这个浏览器里保存颜色。',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
-      'widget.item': '项目', 'widget.value': '内容', 'widget.turn': '回合', 'widget.when': '日期时间', 'widget.weather': '天气', 'widget.place': '地点', 'widget.offline': '小组件显示为保存时的样子。联网时会重新绘制，按钮也能使用。', 'widget.drawing': '正在绘制小组件…',
+      'widget.item': '项目', 'widget.value': '内容', 'widget.turn': '回合', 'widget.when': '日期时间', 'widget.weather': '天气', 'widget.place': '地点', 'widget.offline': '小组件显示为保存时的样子。联网时会重新绘制，按钮也能使用。', 'widget.packed': '绘制小组件的代码已在此文件中，离线也会重新绘制，按钮也能使用。', 'widget.drawing': '正在绘制小组件…',
       'sum.saved': '已保存 {n} 条消息', 'sum.lines': '对白 {n} 行（{parts}）', 'sum.switch': '符号切换 {n} 次',
       'sum.repair': '修复 {parts}', 'sum.join': '续写 {n}', 'sum.fences': '代码块 {n}',
       'sum.inline': '对白/强调 {n}', 'sum.images': '图片链接 {n}',
@@ -975,6 +1011,34 @@
     @media(prefers-color-scheme:dark){${palette(c)}}
     .widget-inline{margin-block:.65em;font-family:system-ui,sans-serif;line-height:1.5}`;
   }
+  // 사람이 고른 HTML 색(바탕 · 지문 · 대사 · 유저 대사 · 유저 지문). 다섯 칸이 다 #rrggbb 일 때만 쓴다.
+  // 어두운 · 밝은 화면 모두 이 색 하나로 그리고, 테두리 · 흐린 글씨 · 말풍선 바탕은 고른 색을 섞어 만든다.
+  // 값은 :root 의 --wih-* 변수로 두어 리더가 변수만 바꿔 다시 칠할 수 있게 한다.
+  const HTML_COLOR_KEYS = ['background', 'narration', 'dialogue', 'user', 'userNarration'];
+  function htmlColorSet(value) {
+    if (!value || typeof value !== 'object') return null;
+    const out = {};
+    for (const key of HTML_COLOR_KEYS) {
+      if (typeof value[key] !== 'string' || !/^#[0-9a-f]{6}$/i.test(value[key])) return null;
+      out[key] = value[key].toLowerCase();
+    }
+    return out;
+  }
+  function colorLuminance(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function customColorCss(value) {
+    const c = htmlColorSet(value);
+    if (!c) return '';
+    const mix = (key, amount) => `color-mix(in srgb,var(--wih-${key}) ${amount}%,var(--wih-background))`;
+    return `
+    :root{color-scheme:${colorLuminance(c.background) < 0.18 ? 'dark' : 'light'};${HTML_COLOR_KEYS.map(key => '--wih-' + key + ':' + c[key]).join(';')};
+      --paper:var(--wih-background);--ink:var(--wih-dialogue);--muted:${mix('dialogue', 62)};--border:${mix('dialogue', 22)};
+      --user:${mix('user', 12)};--other:${mix('dialogue', 7)};--link:var(--wih-narration)}
+    .assistant .msg-content{color:var(--wih-dialogue)}.assistant .msg-content em{color:var(--wih-narration)}
+    .user .msg-content{color:var(--wih-user)}.user .msg-content em{color:var(--wih-userNarration)}`;
+  }
   const WIDGET_CSS = `
     .widgets{display:grid;gap:.6rem;margin-block:.9rem .2rem}
     .widget{max-inline-size:100%;overflow-x:auto;font-family:system-ui,sans-serif;line-height:1.4}
@@ -989,11 +1053,25 @@
   // opts: { site, widgets, jsx } — jsx = { components: [{name, code}], frame(fallbackHtml), script, scripts }
   // 티팟 JSX 위젯은 sandbox iframe 안에서 React(unpkg)로 그린다. 그래서 그때만 CSP 를 스크립트에 연다.
   // 위젯 iframe 은 같은 출처가 아니라 이 문서를 만질 수 없다. 인터넷이 없으면 iframe 안의 값 표가 보인다.
+  // 티팟 말풍선 화자 줄(`<strong>이름</strong>｜`) 앞에 동그란 썸네일. 그림이 없으면 티팟처럼 이름 첫 글자.
+  // avatars: Map 이름 → 그림 주소('' = 없음) — teapotChars 가 실제로 바꾼 이름만 들어 있다.
+  function withAvatars(html, avatars) {
+    if (!avatars?.size) return html;
+    return html.replace(/(<p>|<br>\n|<li>)<strong>([^<]{1,200})<\/strong>｜/g, (all, before, shown) => {
+      const name = shown.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      if (!avatars.has(name)) return all;
+      const image = transcriptImage(avatars.get(name), '').replace('<img ', '<img class="avatar" ');
+      const badge = image || '<span class="avatar" aria-hidden="true">' + escape((Array.from(name.replace(TEAPOT_EMOJI_HEAD, '') || name)[0] || '').toUpperCase()) + '</span>';
+      return before + badge + '<strong>' + shown + '</strong>｜';
+    });
+  }
   function readerHtml(rows, title, matchHUD, characterName = '', lang = 'ko', opts = {}) {
     const safeTitle = escape(title);
     const userName = characterName.trim().slice(0, 80) || tr(lang, 'role.user');
     const showWidgets = opts.widgets !== false;
     const jsx = showWidgets && opts.jsx?.frame && opts.jsx.components?.length ? opts.jsx : null;
+    // 저장할 때 미리 그리며 받은 React · 컴파일된 위젯 코드가 있으면 저장본만으로 위젯이 산다(인터넷 · Babel 없이)
+    const offline = jsx?.rendered?.offline?.react && Array.isArray(jsx.rendered.offline.lib) ? jsx.rendered.offline : null;
     let usesWidgets = false, usesJsx = false;
     const transcript = rows.map(row => {
       const user = row.role === '유저';
@@ -1002,7 +1080,8 @@
       const widgets = showWidgets && !user ? widgetsHtml(row.widgets, jsx, userName, title) : '';
       const inline = siteColors(opts.site) ? inlineHtmlParts(row.body) : [{ text: row.body }];
       if (showWidgets && inline.some(part => part.html)) usesWidgets = true;
-      const content = inline.map(part => part.html === undefined ? transcriptBlocks(part.text, matchHUD, 0, !user)
+      // 말풍선 썸네일은 AI 답의 본문에만(유저 말풍선 · 답 속 HTML 카드는 그대로)
+      const content = inline.map(part => part.html === undefined ? (user ? transcriptBlocks(part.text, matchHUD, 0, false) : withAvatars(transcriptBlocks(part.text, matchHUD, 0, true), opts.avatars))
         : showWidgets ? '<div class="widget widget-inline">' + fillNames(inlineHtmlMarkup(part.html, part.fenced), userName, title) + '</div>' : '').join('\n');
       if (widgets) usesWidgets = true;
       if (widgets.includes('class="widget-jsx"')) usesJsx = true;
@@ -1011,12 +1090,14 @@
     }).join('\n');
     const json = value => JSON.stringify(value).replace(/</g, '\\u003c');
     const scripts = usesJsx ? `
-  <p class="widget-note">${escape(tr(lang, 'widget.offline'))}</p>
-  <script type="application/json" id="wih-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
-  ${jsx.scripts || ''}
+  <p class="widget-note">${escape(tr(lang, offline ? 'widget.packed' : 'widget.offline'))}</p>
+  ${offline ? `<script type="application/json" id="wih-jsx">${json(offline.lib)}</script>
+  <script type="application/json" id="wih-react">${json(offline.react)}</script>`
+    : `<script type="application/json" id="wih-jsx">${json(jsx.components.map(c => ({ name: c.name, code: c.code })))}</script>
+  ${jsx.scripts || ''}`}
   <script>${jsx.script || ''}</script>` : '';
     const policy = usesJsx
-      ? "default-src 'none'; style-src 'unsafe-inline' https:; img-src https: http: data:; font-src https: data:; script-src 'unsafe-inline' 'unsafe-eval' https://unpkg.com; frame-src 'self'; base-uri 'none'; form-action 'none'"
+      ? "default-src 'none'; style-src 'unsafe-inline' https:; img-src https: http: data:; font-src https: data:; script-src 'unsafe-inline' 'unsafe-eval'" + (offline ? '' : ' https://unpkg.com') + "; frame-src 'self'; base-uri 'none'; form-action 'none'"
       : "default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; base-uri 'none'; form-action 'none'";
     return `<!doctype html>
 <html lang="${escape(tr(lang, 'html.lang'))}">
@@ -1048,6 +1129,8 @@
     .user .msg-bubble{max-inline-size:min(100%,37rem);padding:.75rem 1rem;border:1px solid var(--border);border-radius:.65rem;background:var(--user)}
     .speaker{margin:0 0 .35rem;color:var(--muted);font:600 .82rem/1.4 system-ui,sans-serif}
     .msg-content>:first-child{margin-block-start:0}.msg-content>:last-child{margin-block-end:0}
+    .avatar{display:inline-block;inline-size:1.75em;block-size:1.75em;margin:0 .45em 0 0;border-radius:50%;object-fit:cover;vertical-align:middle}
+    span.avatar{background:var(--border);color:var(--ink);font:600 .85em/2.06em system-ui,sans-serif;text-align:center}
     p,ul,ol,blockquote,figure{margin-block:.65em}
     .hud{padding:.35rem .65rem;border-inline-start:.2rem solid var(--border);color:var(--muted);font:600 .85rem/1.55 system-ui,sans-serif}
     .code{max-inline-size:100%;margin-inline:0;padding:.6rem .75rem;background:var(--other);border-radius:.45rem}
@@ -1062,7 +1145,7 @@
     body:has(#view-chat:checked) .user .msg-bubble{border-end-end-radius:.3rem}
     body:has(#view-chat:checked) .assistant .msg-content{font:inherit}
     @media(max-width:30em){body:has(#view-chat:checked) .msg-wrapper .msg-bubble{max-inline-size:94%}}
-    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site, opts.colors)}${usesWidgets ? WIDGET_CSS : ''}
+    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site, opts.colors)}${customColorCss(opts.htmlColors)}${usesWidgets ? WIDGET_CSS : ''}
   </style>
 </head>
 <body>
@@ -1170,11 +1253,14 @@ ${transcript}
     return readerText(rows, matchHUD, repair, characterName, lang);
   }
 
-  // 저장 파일 이름: 제목_YYYY-MM-DD_HH-mm.확장자 (내 컴퓨터 시각, 분까지).
+  // 저장 파일 이름: [사이트 약어_]제목_YYYY-MM-DD_HH-mm.확장자 (내 컴퓨터 시각, 분까지).
+  //   약어는 책장에서 방 제목을 사이트별로 모아 보이게 붙인다(CR 크랙 · CD 케이브덕 · TP 티팟 · RF 로판AI · PT 플레이툰).
   //   제목에서 파일 이름에 못 쓰는 글자는 _ 로, 65자까지, 끝의 점 · 빈칸은 뗀다(윈도우).
   //   같은 분에 또 저장하면 브라우저가 " (1)" 을 붙인다 — 리더는 /^(.+)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})(?: \(\d+\))?\.(md|html|txt)$/ 로 읽는다.
-  function saveName(title, format, when = new Date()) {
-    const name = String(title).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65).replace(/[. ]+$/, '') || '_';
+  const SITE_PREFIX = { crack: 'CR', caveduck: 'CD', teapot: 'TP', rofan: 'RF', plaitoon: 'PT' };
+  function saveName(title, format, when = new Date(), site = '') {
+    const prefix = Object.hasOwn(SITE_PREFIX, site) ? SITE_PREFIX[site] + '_' : '';
+    const name = prefix + (String(title).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65).replace(/[. ]+$/, '') || '_');
     const two = n => String(n).padStart(2, '0');
     const stamp = when.getFullYear() + '-' + two(when.getMonth() + 1) + '-' + two(when.getDate()) + '_' + two(when.getHours()) + '-' + two(when.getMinutes());
     return name + '_' + stamp + '.' + format;
@@ -1309,22 +1395,52 @@ ${transcript}
   // 위젯 태그는 본문에서 빼고 메시지의 widgets 로 따로 붙인다(teapotWidgets — HTML 은 JSX 를 되살리고, MD 는 네 칸 표).
   const TEAPOT_PAGE = 100;
   const TEAPOT_IMAGE = /\{\{img::([^}\s]+)\}\}/g;
-  const TEAPOT_COMPONENT = /<([A-Z][\w.]*)((?:\s+[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*\/>/g;
-  const TEAPOT_PIECE = new RegExp(TEAPOT_IMAGE.source + '|' + TEAPOT_COMPONENT.source, 'g');
 
   // 그림은 그 줄에서 떼어 바로 다음 단락으로 옮기고 앞뒤를 빈 줄로 띄운다(플레이툰과 같은 까닭 —
   // *지문* 안에 두거나 글과 한 단락에 두면 깨진다). 주소가 http(s)가 아니면 표시를 그대로 남긴다.
-  // 위젯 태그는 지우고 그 자리를 단락 경계로 둔다. `"대사"<br>` 바로 뒤 줄바꿈은 <br>과 같은 한 번의 줄바꿈이다.
-  function teapotBody(text) {
+  // 위젯 태그(teapotSplit 이 찾은 것)는 지우고 그 자리를 단락 경계로 둔다. `"대사"<br>` 바로 뒤 줄바꿈은 <br>과 같은 한 번의 줄바꿈이다.
+  // ctx: { names: 방에 등록된 위젯 이름 Set } — 없으면 대문자로 시작하는 스스로 닫는 태그를 위젯으로 본다(예전과 같다).
+  const TEAPOT_SLOT = '\u0001';
+  function teapotBody(text, ctx) {
+    const body = teapotBodyCore(text, ctx);
+    return body.includes('{{char::') ? teapotChars(body, ctx) : body;
+  }
+  // 캐릭터 말풍선 {{char::이름|대사}}: 티팟 화면은 썸네일 · 이름 · 대사. 발췌는 그 자리를 `이름｜대사` 화자 줄 한 단락으로 바꾼다
+  // (MD · TXT 는 화자 줄 그대로, HTML 은 이름 앞에 썸네일). 이름은 캐릭터 목록의 표시 이름(앞 이모지 · 대소문자 무시로 찾음), _ 는 빈칸.
+  // 쓴 이름과 그림은 ctx.speakers(Map 이름 → 그림 주소 또는 '')에 모은다.
+  const TEAPOT_CHAR = /\{\{char::([\s\S]*?)\}\}/g;
+  const TEAPOT_EMOJI_HEAD = /^(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\s]|\u200d|\ufe0f)+/u;
+  function teapotCastKey(name) {
+    const s = String(name ?? '').trim();
+    return (s.replace(TEAPOT_EMOJI_HEAD, '') || s).replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function teapotChars(text, ctx = {}) {
+    const SPLIT = '\u0000';
+    const out = text.replace(TEAPOT_CHAR, (all, inner) => {
+      const [head, ...rest] = inner.split('|');
+      const key = teapotCastKey(head);
+      const known = key && typeof ctx.cast?.get === 'function' ? ctx.cast.get(key) : null;
+      // 이름 속 * ` ~ = 는 굵게 · 기울임으로 읽혀 화자 줄이 깨지니 뺀다
+      const name = String(known?.name || head || '').trim().replace(/_/g, ' ').replace(/[\r\n｜]+/g, ' ').replace(/[*`~=]/g, '').replace(/\s+/g, ' ').trim();
+      const line = rest.join('|').trim().replace(/^```\w*\n?|\n?```$/g, '').replace(/[ \t]*\n[ \t\n]*/g, ' ').trim();
+      if (!name) return line ? SPLIT + line + SPLIT : '';
+      if (typeof ctx.speakers?.set === 'function' && !ctx.speakers.get(name)) ctx.speakers.set(name, known?.image && imageDestination(known.image) ? known.image : '');
+      return SPLIT + '**' + name + '**｜' + line + SPLIT;
+    });
+    return out.replace(/[ \t]*\u0000[ \t]*/g, SPLIT).replace(/\n*(?:\u0000\n*)+/g, '\n\n').replace(/^\n\n/, '').replace(/\n\n$/, '');
+  }
+  function teapotBodyCore(text, ctx) {
     if (typeof text !== 'string') return '';
-    const body = text.replace(/<br\s*\/?>[ \t]*(?:\r?\n)?/gi, '\n');
-    if (!body.includes('{{img::') && !/<[A-Z]/.test(body)) return body;
+    let body = text.replace(/\u0001/g, '');
+    if (/<[A-Za-z_]|\{\{jsx::/.test(body)) body = teapotSplit(body, ctx).map(part => part.kind === 'text' ? part.value : TEAPOT_SLOT).join('');
+    body = body.replace(/<br\s*\/?>[ \t]*(?:\r?\n)?/gi, '\n');
+    if (!body.includes('{{img::') && !body.includes(TEAPOT_SLOT)) return body;
     const SPLIT = '\u0000';
     let moved = false;
     const marked = body.split('\n').map(line => {
       const blocks = [];
-      const rest = line.replace(new RegExp('([ \\t]*)(?:' + TEAPOT_PIECE.source + ')([ \\t]*)', 'g'),
-        (all, before, url, name, attrs, after) => {
+      const rest = line.replace(new RegExp('([ \\t]*)(?:' + TEAPOT_IMAGE.source + '|' + TEAPOT_SLOT + ')([ \\t]*)', 'g'),
+        (all, before, url, after) => {
           if (url && !imageDestination(url)) return all;
           blocks.push(url ? '![](' + url + ')' : '');
           return before && after ? ' ' : '';
@@ -1338,26 +1454,55 @@ ${transcript}
     return marked.replace(/\n*\u0000+\n*/g, '\n\n').replace(/^\n\n/, '').replace(/\n\n$/, '');
   }
 
+  // 이름 자리: 티팟 화면처럼 {user} · {{user}} 는 페르소나 이름, {char} · {{char}} 는 캐릭터 이름으로. 이름을 모르면 그대로 둔다.
+  function teapotNames(text, user, char) {
+    if (typeof text !== 'string') return text;
+    let out = text;
+    if (typeof user === 'string' && user.trim()) out = out.replace(/\{\{\s*user\s*\}\}|\{user\}/gi, () => user.trim());
+    if (typeof char === 'string' && char.trim()) out = out.replace(/\{\{\s*char\s*\}\}|\{char\}/gi, () => char.trim());
+    return out;
+  }
+  // 명령어: 입력창의 /이름 은 `⟦cmd:이름⟧\n숨은 지시문\n⟦/cmd⟧\n나머지` 로 저장된다. 화면은 `/이름 나머지` 만 보여 준다(지시문은 숨김).
+  const TEAPOT_COMMAND = /^⟦cmd:([가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9_-]{1,10})⟧\n([\s\S]*?)\n⟦\/cmd⟧(?:\n([\s\S]*))?$/;
+  // 다른 꼴(앞에 글이 있거나 줄바꿈이 다른 것)도 제목만 남긴다: ⟦cmd:이름⟧…⟦/cmd⟧ → `/이름`, 닫는 표시가 없으면 그 뒤 지시문까지 뺀다.
+  const TEAPOT_COMMAND_ANY = /⟦cmd:([^⟧\n]{1,20})⟧(?:[\s\S]*?⟦\/cmd⟧|[\s\S]*$)/g;
+  function teapotCommand(text) {
+    if (typeof text !== 'string' || !text.includes('⟦cmd:')) return text;
+    const plain = text.replace(/\r\n?/g, '\n');
+    const m = TEAPOT_COMMAND.exec(plain);
+    if (m && !(m[3] ?? '').includes('⟦cmd:')) {
+      const rest = m[3] ?? '';
+      return rest ? '/' + m[1] + ' ' + rest : '/' + m[1];
+    }
+    // 명령어 자리만 표시해 두고, 그 자리 앞뒤의 빈칸 · 줄바꿈만 빈칸 하나로 합친다(본문의 다른 줄바꿈 · / 는 그대로).
+    const MARK = '\u0002';
+    return plain.replace(/\u0002/g, '').replace(TEAPOT_COMMAND_ANY, (all, name) => MARK + '/' + name.trim() + MARK)
+      .replace(/\s*((?:\u0002\/[^\u0002]*\u0002\s*)+)/g, (all, run, at, whole) =>
+        (at > 0 ? ' ' : '') + run.split(MARK).filter(part => part.startsWith('/')).join(' ') + (at + all.length < whole.length ? ' ' : '')).trim();
+  }
+
   // 한 페이지를 크랙 응답 꼴(최신 먼저 · 다음 커서)로 바꾼다. 턴 하나 = 유저 메시지 + AI 메시지 두 줄이고,
   // 둘 다 groupId 가 그 턴 ID라 화면 말풍선(data-message-id)과 이어진다. 마지막 페이지엔 인사말을 붙인다.
-  function teapotRows(page, meta) {
+  // ctx: { names: 위젯 이름 Set, user: 페르소나 이름, cast: 캐릭터 목록 Map, speakers: 쓴 말풍선 이름 Map }
+  function teapotRows(page, meta, ctx = {}) {
     const rows = [];
+    const fill = text => teapotNames(text, ctx.user, meta?.oc_name);
     for (const m of Array.isArray(page?.messages) ? page.messages : []) {
       if (!m?.id || m.is_deleted) continue;
-      const answer = (m.selected_response ?? m.selected_original_response)?.response;
+      const answer = fill((m.selected_response ?? m.selected_original_response)?.response);
       if (typeof m.user_chat === 'string' && m.user_chat.trim()) {
-        rows.push({ _id: m.id + ':user', groupId: m.id, role: 'user', content: teapotBody(m.user_chat) });
+        rows.push({ _id: m.id + ':user', groupId: m.id, role: 'user', content: teapotBody(fill(teapotCommand(m.user_chat)), ctx) });
       }
       if (typeof answer === 'string') {
-        rows.push({ _id: m.id, groupId: m.id, role: 'assistant', content: teapotBody(answer), widgets: teapotWidgets(answer) });
+        rows.push({ _id: m.id, groupId: m.id, role: 'assistant', content: teapotBody(answer, ctx), widgets: teapotWidgets(answer, ctx) });
       }
     }
     const next = page?.next_before_index;
     const last = next === null || next === undefined;
-    const greeting = meta?.start_setting?.start_message;
+    const greeting = fill(meta?.start_setting?.start_message);
     if (last && typeof greeting === 'string' && greeting.trim()) {
       const key = 'start-' + meta.oc_id + '-' + (meta.start_setting_idx ?? 0);
-      rows.unshift({ _id: key, groupId: key, role: 'assistant', content: teapotBody(greeting), widgets: teapotWidgets(greeting) });
+      rows.unshift({ _id: key, groupId: key, role: 'assistant', content: teapotBody(greeting, ctx), widgets: teapotWidgets(greeting, ctx) });
     }
     return { messages: rows.reverse(), nextCursor: last ? null : String(next) };
   }
@@ -1531,25 +1676,314 @@ ${transcript}
   }
 
   // 티팟 JSX 태그의 속성 → 값. "글" · '글' · {숫자} · {"글"} 만 읽고 나머지 식은 건너뛴다.
-  const JSX_ATTR = /([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\}))?/g;
-  function jsxProps(attrs) {
-    const props = {};
-    for (const m of String(attrs ?? '').matchAll(JSX_ATTR)) {
-      if (m[2] !== undefined || m[3] !== undefined) props[m[1]] = m[2] ?? m[3];
-      else if (m[4] !== undefined) {
-        const expr = m[4].trim();
-        if (/^-?\d+(?:\.\d+)?$/.test(expr)) props[m[1]] = expr;
-        else if (/^"[^"\\]*"$|^'[^'\\]*'$/.test(expr)) props[m[1]] = expr.slice(1, -1);
+  // ── 티팟 위젯 태그 풀기 ──
+  // 티팟 화면의 해석 규칙을 그대로 옮겼다(태그 글을 Babel 로 컴파일하지 않는다 — 값이 사이트와 달라진다):
+  //   따옴표 값이 [ { 로 시작하면 JSON(작은따옴표 · 따옴표 없는 키 · 끝 쉼표 · 주석은 너그럽게 고쳐서),
+  //   "12" 는 숫자, "true" · "false" 는 참거짓, {식} 은 JSON(안 되면 글자), 따옴표 없는 값도 받는다.
+  //   태그는 <이름 … /> · <이름 …>…</이름> · {{jsx::이름|{값}}} 세 꼴. 방에 등록된 이름만 위젯이다.
+  const tpScalar = value => /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value === 'true' ? true : value === 'false' ? false : value;
+  // 작은따옴표 글 안의 '\'' 와 영어 축약(don't · I'm …)은 닫는 따옴표가 아니다. 건너뛸 글자 수.
+  function tpApostrophe(s, i, quote) {
+    if (quote !== "'" || s[i] !== "'") return 0;
+    if (s.startsWith("'\\''", i)) return 4;
+    return /[A-Za-z]/.test(s[i - 1] ?? '') && /^(?:t|m|s|re|ll|ve|d)(?![A-Za-z])/i.test(s.slice(i + 1, i + 4)) ? 1 : 0;
+  }
+  // 따옴표 글 풀기: 작은따옴표 글의 '\'' 와, 그 따옴표를 막은 \" · \' (태그 끝 찾기도 이것을 건너뛴다)
+  const tpUnquote = (s, quote) => (quote === "'" ? s.replace(/'\\''/g, "'") : s).replace(quote === '"' ? /\\"/g : /\\'/g, quote);
+  const tpQuoteCloses = (s, i) => /^(?:\s*(?:\/\s*>|>|[A-Za-z_][\w-]*\s*=)|\s*$)/.test(s.slice(i + 1, i + 81));
+  const TP_NEXT_ATTR = /\s[A-Za-z_][\w-]*\s*=\s*["'{[]/;
+  function tpQuoteEnd(s, start, quote) {
+    let i = start + 1;
+    while (i < s.length) {
+      if (s[i] === '\\') { i += 2; continue; }
+      const skip = tpApostrophe(s, i, quote);
+      if (skip) { i += skip; continue; }
+      if (s[i] === quote) return i;
+      i++;
+    }
+    return s.length - 1;
+  }
+  function tpBracketEnd(s, start) {
+    const open = s[start], close = open === '[' ? ']' : '}';
+    if (open !== '[' && open !== '{') return -1;
+    let depth = 0, quote = null;
+    for (let i = start; i < s.length; i++) {
+      const c = s[i];
+      if (quote) {
+        if (c === '\\') { i++; continue; }
+        const skip = tpApostrophe(s, i, quote);
+        if (skip) { i += skip - 1; continue; }
+        if (c === quote) quote = null;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === '`') quote = c;
+      else if (c === open) depth++;
+      else if (c === close && --depth === 0) return i;
+    }
+    return -1;
+  }
+  // 따옴표 글 안쪽 → JSON 글 안쪽: 그 글의 따옴표를 막은 \' 는 풀고, 큰따옴표는 막고, 다른 \x 는 그대로, 날 제어 글자는 \n 꼴로.
+  function tpJsonText(body, quote) {
+    let out = '';
+    for (let i = 0; i < body.length; i++) {
+      const c = body[i];
+      if (c === '\\' && i + 1 < body.length) {
+        const next = body[++i];
+        out += next === "'" && quote === "'" ? "'" : '\\' + next;
+      } else if (c === '"') out += '\\"';
+      else if (c === '\n') out += '\\n';
+      else if (c === '\r') out += '\\r';
+      else if (c === '\t') out += '\\t';
+      else out += c;
+    }
+    return out;
+  }
+  // JS 객체 글 → JSON 글 (작은따옴표 · 따옴표 없는 키 · 끝 쉼표 · 주석)
+  function tpLooseJson(s) {
+    let out = '', i = 0;
+    const n = s.length;
+    while (i < n) {
+      const c = s[i];
+      if (c === '"' || c === "'") {   // 글 안의 날 줄바꿈 · 탭은 JSON 이 못 읽어 \n 으로, 작은따옴표 글은 큰따옴표 글로
+        const end = tpQuoteEnd(s, i, c);
+        out += '"' + tpJsonText(c === "'" ? s.slice(i + 1, end).replace(/'\\''/g, "'") : s.slice(i + 1, end), c) + '"';
+        i = end + 1; continue;
+      }
+      if (c === '/' && s[i + 1] === '/') { const end = s.indexOf('\n', i); i = end === -1 ? n : end; continue; }
+      if (c === '/' && s[i + 1] === '*') { const end = s.indexOf('*/', i + 2); i = end === -1 ? n : end + 2; continue; }
+      if (c === ',') {   // 끝 쉼표: 뒤의 빈칸 · 주석을 건너뛰고 } ] 면 뺀다
+        let j = i + 1;
+        for (;;) {
+          while (j < n && /\s/.test(s[j])) j++;
+          if (s.startsWith('//', j)) { const end = s.indexOf('\n', j); j = end === -1 ? n : end; continue; }
+          if (s.startsWith('/*', j)) { const end = s.indexOf('*/', j + 2); j = end === -1 ? n : end + 2; continue; }
+          break;
+        }
+        if (s[j] !== '}' && s[j] !== ']') out += ',';
+        i++; continue;
+      }
+      if (/[A-Za-z_$]/.test(c)) {
+        let j = i;
+        while (j < n && /[\w$]/.test(s[j])) j++;
+        const word = s.slice(i, j);
+        let k = j;
+        while (k < n && /\s/.test(s[k])) k++;
+        const before = out.replace(/\s+$/, '').slice(-1);
+        out += s[k] === ':' && (before === '{' || before === ',' || before === '') && !/^(?:true|false|null)$/.test(word) ? '"' + word + '"' : word;
+        i = j; continue;
+      }
+      out += c; i++;
+    }
+    return out;
+  }
+  const TP_ENTITY = /&(?:quot|apos|amp|lt|gt|#\d+|#x[0-9a-f]+);/i;
+  const tpCodePoint = (n, raw) => { try { return String.fromCodePoint(n); } catch { return raw; } };
+  function tpValue(text) {
+    const s = String(text).trim();
+    if (s === '') return '';
+    try { return JSON.parse(s); } catch {}
+    try { return JSON.parse(tpLooseJson(s)); } catch {}
+    if (TP_ENTITY.test(s)) {
+      const plain = s.replace(/&quot;/gi, '"').replace(/&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+        .replace(/&#(\d+);/g, (all, d) => tpCodePoint(Number(d), all)).replace(/&#x([0-9a-f]+);/gi, (all, h) => tpCodePoint(parseInt(h, 16), all))
+        .replace(/&amp;/gi, '&').trim();
+      if (plain.startsWith('[') || plain.startsWith('{')) {
+        try { return JSON.parse(plain); } catch {}
+        try { return JSON.parse(tpLooseJson(plain)); } catch {}
       }
     }
+    return tpScalar(s);
+  }
+  // 따옴표 안이 [ … ] · { … } 인 값
+  function tpQuotedObject(s, at, quote) {
+    let open = at + 1;
+    while (open < s.length && /\s/.test(s[open])) open++;   // ' [{…}]' 처럼 앞에 빈칸이 있어도
+    if (s[open] !== '{' && s[open] !== '[') return null;
+    const end = tpBracketEnd(s, open);
+    if (end !== -1) {
+      let k = end + 1;
+      while (k < s.length && /\s/.test(s[k])) k++;
+      if (s[k] === quote) {
+        const value = tpValue(tpUnquote(s.slice(open, end + 1), quote));
+        if (value !== null && typeof value === 'object') return { value, next: k + 1 };
+      }
+    }
+    const close = tpQuoteEnd(s, at, quote);
+    const value = tpValue(tpUnquote(s.slice(at + 1, close), quote));
+    return value !== null && typeof value === 'object' ? { value, next: close + 1 } : null;
+  }
+  // 따옴표 글의 끝: 닫는 따옴표 뒤가 태그 끝 · 다음 속성일 때까지(글 안에 같은 따옴표가 있어도)
+  function tpStringEnd(s, at, quote) {
+    const first = tpQuoteEnd(s, at, quote);
+    if (first >= s.length - 1 || tpQuoteCloses(s, first)) return first;
+    for (let i = first + 1; i < s.length; i++) {
+      if (s[i] === '\\') { i++; continue; }
+      if (s[i] === quote && tpQuoteCloses(s, i)) return TP_NEXT_ATTR.test(s.slice(first + 1, i)) ? first : i;
+    }
+    return first;
+  }
+  function tpExpression(inner) {
+    const value = tpValue(inner);
+    if (typeof value !== 'string') return value;
+    const s = inner.trim();
+    if (s && !s.startsWith('{') && s.includes(':')) {
+      const object = tpValue('{' + s + '}');
+      if (object !== null && typeof object === 'object') return object;
+    }
+    return value;
+  }
+  function tpProps(s) {
+    const props = {}, attr = /([A-Za-z_][\w-]*)\s*=\s*/g;
+    // 값 없는 속성(<Card compact />)은 참. 속성 사이 빈 곳의 낱말만 본다(태그 이름은 뺀다).
+    const bare = gap => { for (const w of gap.matchAll(/(?:^|\s)([A-Za-z_][\w-]*)(?=\s|\/|>|$)/g)) if (!(w[1] in props)) props[w[1]] = true; };
+    let m, from = /^\s*<\s*[A-Za-z_]\w*/.exec(s)?.[0].length ?? 0;
+    while ((m = attr.exec(s)) !== null) {
+      if (m.index < from) continue;
+      bare(s.slice(from, m.index));
+      const key = m[1], at = attr.lastIndex, c = s[at];
+      if (c === '"' || c === "'") {
+        const object = tpQuotedObject(s, at, c);
+        if (object) { props[key] = object.value; attr.lastIndex = from = object.next; continue; }
+        const end = tpStringEnd(s, at, c);
+        props[key] = tpScalar(tpUnquote(s.slice(at + 1, end), c));
+        attr.lastIndex = end + 1;
+      } else if (c === '{' || c === '[') {
+        const end = tpBracketEnd(s, at);
+        if (end === -1) break;
+        props[key] = c === '{' ? tpExpression(s.slice(at + 1, end)) : tpValue(s.slice(at, end + 1));
+        attr.lastIndex = end + 1;
+      } else if (c !== undefined && !/\s/.test(c) && c !== '>' && c !== '/') {
+        let end = at;
+        while (end < s.length && !/\s/.test(s[end]) && s[end] !== '>' && !(s[end] === '/' && s[end + 1] === '>')) end++;
+        props[key] = tpScalar(s.slice(at, end));
+        attr.lastIndex = end;
+      }
+      from = attr.lastIndex;
+    }
+    bare(s.slice(from).replace(/\/?\s*>[\s\S]*$/, ''));
     return props;
   }
-  function teapotWidgets(text) {
-    if (typeof text !== 'string' || !/<[A-Z]/.test(text)) return [];
-    return [...text.matchAll(new RegExp(TEAPOT_COMPONENT.source, 'g'))].map(m => {
-      const props = jsxProps(m[2]);
-      return { kind: 'jsx', name: m[1], tag: m[0], props, fields: widgetFields(props) };
-    });
+  // 태그 하나 → { name, props }. `<이름 …>` 또는 jsx:: 안의 `이름|{값}`
+  function tpTag(source) {
+    const s = String(source ?? '').trim();
+    if (s.startsWith('<')) {
+      const m = /^<\s*([A-Za-z_]\w*)/.exec(s);
+      return m ? { name: m[1], props: tpProps(s) } : null;
+    }
+    const bar = s.indexOf('|');
+    const name = (bar === -1 ? s : s.slice(0, bar)).trim();
+    if (!/^[A-Za-z_]\w*$/.test(name)) return null;
+    const rest = bar === -1 ? '' : s.slice(bar + 1).trim();
+    const value = rest ? tpValue(rest) : null;
+    return { name, props: value && typeof value === 'object' && !Array.isArray(value) ? value : {} };
+  }
+  // 여는 태그의 끝 '>' (따옴표 · 중괄호 안의 '>' 는 건너뛴다)
+  function tpTagEnd(s, start) {
+    const scan = (braces, strict = false) => {
+      let i = start + 1, quote = null, depth = 0;
+      while (i < s.length) {
+        const c = s[i];
+        if (quote) {
+          if (c === '\\') { i += 2; continue; }
+          const skip = tpApostrophe(s, i, quote);
+          if (skip) { i += skip; continue; }
+          if (c === quote && !(strict && depth === 0 && !tpQuoteCloses(s, i))) quote = null;
+        } else if (c === '"' || c === "'") quote = c;
+        else if (braces && c === '{') depth++;
+        else if (braces && c === '}') { if (depth > 0) depth--; }
+        else if (c === '>' && depth === 0) {
+          let k = i - 1;
+          while (k > start && /\s/.test(s[k])) k--;
+          return { tagEnd: i, selfClosing: s[k] === '/' };
+        }
+        i++;
+      }
+      return { tagEnd: -1, selfClosing: false };
+    };
+    const first = scan(true);
+    if (first.tagEnd !== -1) return first;
+    const strict = scan(true, true);
+    return strict.tagEnd !== -1 ? strict : scan(false);
+  }
+  // 글을 [{ kind: 'text', value } | { kind: 'jsx', inner }] 로 나눈다. 이름을 모르면 대문자로 시작하는 스스로 닫는 태그만 위젯으로.
+  const NO_NAMES = new Set();
+  function teapotSplit(text, ctx) {
+    const names = typeof ctx?.names?.has === 'function' && ctx.names.size ? ctx.names : NO_NAMES;
+    const guess = !names.size;
+    const parts = [];
+    let i = 0, from = 0;
+    const flush = to => { if (to > from) parts.push({ kind: 'text', value: text.slice(from, to) }); };
+    while (i < text.length) {
+      if (text.startsWith('{{jsx::', i)) {
+        let j = i + 7, depth = 0, end = -1, quote = null;
+        while (j < text.length) {
+          const c = text[j];
+          if (quote) {
+            if (c === '\\') { j += 2; continue; }
+            const skip = tpApostrophe(text, j, quote);
+            if (skip) { j += skip; continue; }
+            if (c === quote) quote = null;
+          } else if (c === '"' || c === "'") quote = c;
+          else if (c === '{') depth++;
+          else if (c === '}') { if (depth > 0) depth--; else if (text[j + 1] === '}') { end = j; break; } }
+          j++;
+        }
+        // 이름을 알면 등록된 위젯만 뗀다. 모르는 이름의 {{jsx::…}} 은 티팟 화면처럼 글로 남긴다.
+        const inner = end === -1 ? '' : text.slice(i + 7, end);
+        const known = guess || names.has(inner.split('|')[0].trim());
+        if (end !== -1 && known) { flush(i); parts.push({ kind: 'jsx', inner }); i = from = end + 2; continue; }
+        if (end !== -1) { i = end + 2; continue; }
+      }
+      if (text[i] === '<') {
+        const m = /^<\s*([A-Za-z_]\w*)/.exec(text.slice(i, i + 80));
+        if (m && (names.has(m[1]) || guess && /^[A-Z]/.test(m[1]))) {
+          const { tagEnd, selfClosing } = tpTagEnd(text, i);
+          if (tagEnd !== -1 && (selfClosing || !guess)) {
+            flush(i);
+            let next = tagEnd + 1;
+            if (!selfClosing) {   // 닫는 태그는 이름이 꼭 맞는 것(</Card> 를 찾다 </CardItem> 에 걸리지 않게). 안쪽 글은 티팟처럼 쓰지 않는다.
+              const close = new RegExp('</\\s*' + m[1] + '\\s*>', 'g');
+              close.lastIndex = next;
+              const hit = close.exec(text);
+              if (hit) next = hit.index + hit[0].length;
+            }
+            parts.push({ kind: 'jsx', inner: text.slice(i, tagEnd + 1) });
+            i = from = next;
+            continue;
+          }
+        }
+      }
+      i++;
+    }
+    flush(text.length);
+    return parts;
+  }
+  // 위젯 값 속 {{img::…}}: 글과 섞여 있으면 뺀다(티팟 화면도 안 보여 준다), 값 전체가 그림 하나면 그 주소.
+  const TP_IMAGE_IN_VALUE = /\{\{img(?:::|:)\s*([^}]*?)\s*\}\}/g;
+  function tpImages(value) {
+    if (typeof value === 'string') {
+      if (!value.includes('{{img')) return value;
+      const rest = value.replace(TP_IMAGE_IN_VALUE, '');
+      if (rest.trim()) return rest.replace(/[ \t]{2,}/g, ' ').trim();
+      const url = [...value.matchAll(TP_IMAGE_IN_VALUE)][0]?.[1]?.trim() || '';
+      return /^https?:\/\//i.test(url) ? url : '';
+    }
+    if (Array.isArray(value)) return value.map(tpImages);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, tpImages(v)]));
+    return value;
+  }
+  function teapotWidgets(text, ctx) {
+    if (typeof text !== 'string' || !/<[A-Za-z_]|\{\{jsx::/.test(text)) return [];
+    const names = typeof ctx?.names?.has === 'function' && ctx.names.size ? ctx.names : NO_NAMES;
+    const widgets = [];
+    for (const part of teapotSplit(text, ctx)) {
+      if (part.kind !== 'jsx') continue;
+      const tag = tpTag(part.inner);
+      if (!tag || !(names.has(tag.name) || !names.size && /^[A-Z]/.test(tag.name))) continue;
+      const props = tpImages(tag.props);
+      widgets.push({ kind: 'jsx', name: tag.name, tag: part.inner, props, fields: widgetFields(props) });
+    }
+    return widgets;
   }
 
   // 케이브덕 위젯 템플릿: {{이름}} 자리에 값(또는 txt_ 글)을 넣는다. 값은 글자로만 넣는다(줄바꿈은 <br>).
@@ -1618,7 +2052,7 @@ ${transcript}
   // HTML 위젯 덩어리. JSX(티팟)는 jsx.frame 이 있으면 sandbox iframe 으로, 없으면 값 표로 그린다.
   function widgetPropsTable(widget) {
     const rows = Object.entries(widget.props || {}).map(([key, value]) =>
-      '<tr><th>' + escape(key) + '</th><td>' + escape(String(value)).replace(/\\n|\r?\n/g, '<br>') + '</td></tr>');
+      '<tr><th>' + escape(key) + '</th><td>' + escape(value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value)).replace(/\\n|\r?\n/g, '<br>') + '</td></tr>');
     return '<table class="widget-props"><caption>' + escape(widget.name || '') + '</caption>' + rows.join('') + '</table>';
   }
   const fillNames = (html, userName, charName) => html.replace(/\{\{\s*user\s*\}\}/gi, escape(userName)).replace(/\{\{\s*char\s*\}\}/gi, escape(charName));
@@ -1628,10 +2062,13 @@ ${transcript}
       if (widget?.kind === 'html' && widget.html) parts.push('<div class="widget">' + fillNames(widget.html, userName, charName) + '</div>');
       else if (widget?.kind === 'jsx') {
         // 저장할 때 미리 그린 그림(오프라인에서도 보임) → 없으면 값 표. 온라인이면 iframe 이 그 위에 다시 그린다.
-        const drawn = drawnOf(jsx?.rendered, widget.tag).html;
+        // 그린 높이를 틀에 적어 둔다: 스크립트가 안 도는 곳(리더 · 미리보기 · 인터넷 없음)에서도 잘리지 않게.
+        const { html: drawn, height } = drawnOf(jsx?.rendered, widget.tag);
         const fallback = drawn.trim() ? drawn : widgetPropsTable(widget);
+        const size = drawn.trim() && height > 0 ? ' data-height="' + height + '" style="block-size:' + height + 'px"' : '';
+        const data = JSON.stringify({ name: widget.name, props: widget.props || {} });
         parts.push(jsx?.frame ? '<iframe class="widget-jsx" sandbox="allow-scripts" loading="lazy" title="' + escape(widget.name || 'widget') +
-          '" data-tag="' + escape(widget.tag || '') + '" srcdoc="' + escape(jsx.frame(fallback)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
+          '" data-widget="' + escape(data) + '"' + size + ' srcdoc="' + escape(jsx.frame(fallback, !!jsx.rendered?.offline)) + '"></iframe>' : '<div class="widget">' + fallback + '</div>');
       }
     }
     return parts.length ? '<div class="widgets">' + parts.join('\n') + '</div>' : '';
@@ -1639,7 +2076,7 @@ ${transcript}
   // 저장할 때 미리 그린 결과: 예전 꼴(HTML 글자열) 또는 { html, text }
   const drawnOf = (rendered, tag) => {
     const drawn = typeof rendered?.get === 'function' ? rendered.get(tag) : null;
-    return typeof drawn === 'string' ? { html: drawn, text: '' } : { html: drawn?.html || '', text: drawn?.text || '' };
+    return typeof drawn === 'string' ? { html: drawn, text: '', height: 0 } : { html: drawn?.html || '', text: drawn?.text || '', height: Number(drawn?.height) || 0 };
   };
   // MD: 미리 그린 JSX 위젯의 글을 접힌 칸(> [!widget]- 이름)으로. 마크다운 기호는 글자로 막고, 너무 길면 자른다.
   // 턴 · 일시 · 날씨 · 장소 표를 채운 위젯(상태창)은 표가 MD 요약이므로 넣지 않는다 — 게시판처럼 표에 안 잡히는 위젯만.
@@ -1698,7 +2135,7 @@ ${transcript}
   // MD · TXT: 덩어리를 빼고 앞뒤 단락만 남긴다(위젯 전체 모습은 HTML 에서만).
   function stripInlineHtml(body) {
     if (!hasInlineHtml(body)) return body;
-    return inlineHtmlParts(body).filter(part => part.text !== undefined).map(part => part.text.replace(/^\n+|\n+$/g, ''))
+    return inlineHtmlParts(body).map(part => part.text !== undefined ? part.text.replace(/^\n+|\n+$/g, '') : htmlMarkdownImageList(part.html).join('\n\n'))
       .filter(Boolean).join('\n\n');
   }
   // MD: HTML 덩어리를 글로. 블록 태그 · <br> 은 줄 나눔, 칸(td · th)은 ' · ', 태그는 지우고 글자 참조는 푼다.
@@ -1708,6 +2145,7 @@ ${transcript}
     const text = String(html ?? '')
       .replace(/<(style|script|template)\b[\s\S]*?<\/\1\s*>/gi, '')
       .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/!\[[^\]\r\n]*\]\([^)\r\n]*\)/g, ' ')   // 그림 ![](주소) 는 글이 아니다(MD 는 stripInlineHtml 이 따로 남긴다)
       .replace(/\r?\n/g, ' ')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<(?:td|th)\b[^>]*>/gi, '').replace(/<\/(?:td|th)\s*>/gi, ' · ')
@@ -1727,7 +2165,37 @@ ${transcript}
   }
   // HTML: 줄바꿈은 <br>(사이트가 그리는 것과 같다), 거른 뒤 <style> 은 문서 전체에 번지므로 뺀다.
   // ```html 울타리 안은 HTML 소스라 줄바꿈이 그냥 빈칸이다.
-  const inlineHtmlMarkup = (html, fenced = false) => safeWidgetHtml(fenced ? String(html) : String(html).replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
+  // 덩어리 속 그림 ![](주소): 티팟은 {{img::주소}} 를 HTML 안에 써도 그 자리에 그림을 그린다(발췌기는 본문을 읽을 때 ![](주소) 로 바꿔 둔다).
+  // 태그 밖 글에서만 찾고(속성 · <style> · <code> · <pre> · <textarea> 안은 그대로), 앞뒤 빈 줄은 그림이 한 줄을 차지하니 먹는다.
+  // http(s) 가 아닌 주소는 글자 그대로 둔다.
+  const HTML_MD_IMAGE = /(?:[ \t]*\r?\n){0,2}[ \t]*!\[([^\]\r\n]*)\]\((<[^>\r\n]+>|[^\s<>()]+(?:\([^()\r\n]*\)[^\s<>()]*)*)\)[ \t]*(?:\r?\n[ \t]*){0,2}/g;
+  const HTML_RAW_TEXT = /^<(style|code|pre|textarea|script)\b/i;
+  function forHtmlText(html, edit) {
+    let raw = '';
+    html = String(html ?? '');
+    if (!html.includes('![')) return html;
+    return html.split(/(<[^<>]*>)/).map((piece, i) => {
+      if (i % 2) {
+        const open = HTML_RAW_TEXT.exec(piece);
+        if (open && !raw) raw = open[1].toLowerCase();
+        else if (raw && new RegExp('^</' + raw + '\\s*>', 'i').test(piece)) raw = '';
+        return piece;
+      }
+      return raw || !piece.includes('![') ? piece : edit(piece);
+    }).join('');
+  }
+  const htmlMarkdownImages = html => forHtmlText(html, text => text.replace(HTML_MD_IMAGE, (all, alt, target) =>
+    transcriptImage(target.replace(/^<|>$/g, ''), alt) || all));
+  // MD · TXT: 덩어리를 빼면 그 속 그림도 사라지니 주소만 따로 모은다.
+  const htmlMarkdownImageList = html => {
+    const found = [];
+    forHtmlText(html, text => { for (const m of text.matchAll(HTML_MD_IMAGE)) if (imageDestination(m[2].replace(/^<|>$/g, ''))) found.push('![](' + m[2].replace(/^<|>$/g, '') + ')'); return text; });
+    return found;
+  };
+  const inlineHtmlMarkup = (html, fenced = false) => {
+    const pictured = htmlMarkdownImages(html);
+    return safeWidgetHtml(fenced ? pictured : pictured.replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
+  };
   // @@TEXT_END
 
   // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.
@@ -1735,6 +2203,7 @@ ${transcript}
   const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
   const CAVEDUCK = /(?:^|\.)caveduck\.io$/.test(location.hostname);
   const ROFAN = /(?:^|\.)rofan\.ai$/.test(location.hostname);
+  const SITE_KEY = PLAITOON ? 'plaitoon' : TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : 'crack';
   const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK || ROFAN;   // 크랙 밖 사이트(저장 버튼은 입력창 버튼 줄)
   const TURN_BUBBLE = TEAPOT || CAVEDUCK || ROFAN;              // 말풍선 하나 = 턴 하나(유저 + AI)
   const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]'
@@ -1779,6 +2248,7 @@ ${transcript}
   const t = (key, vars) => tr(lang, key, vars);
 
   const ICON_DOC = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg>';
+  const ICON_CHECK = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ICON_X = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   ui.innerHTML = `<style>
@@ -1854,7 +2324,40 @@ ${transcript}
     #status{display:block;margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--le-bg2);font-size:12px;line-height:1.55;
       color:var(--le-muted);white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     #status:empty{display:none}
-    @media (pointer:coarse){.field input,input[type=search]{font-size:16px}button,.field{min-height:40px;height:auto}}
+    #colors summary .dots{margin-left:auto;display:flex;gap:3px}
+    #colors summary .dots i{width:12px;height:12px;border-radius:4px;border:1px solid rgba(0,0,0,.2)}
+    .picker{display:grid;gap:10px;padding:2px 0 8px}
+    .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:3px;border-radius:12px;background:var(--le-bg2)}
+    .tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:4px 1px;border:0;border-radius:9px;
+      background:transparent;font-size:11px;font-weight:600;line-height:1.15;color:var(--le-muted);text-align:center;overflow-wrap:anywhere}
+    .tabs button i{width:18px;height:18px;border-radius:6px;border:1px solid rgba(0,0,0,.2);flex:none}
+    .tabs button[aria-selected=true]{background:var(--le-chip);color:var(--le-text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+    .tabs button:hover:not(:disabled){background:var(--le-chip)}
+    .sv{position:relative;height:150px;border-radius:12px;touch-action:none;cursor:crosshair;
+      background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--hue,red)}
+    .hue{position:relative;height:22px;border-radius:11px;touch-action:none;cursor:pointer;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+    .knob{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;
+      box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.35);pointer-events:none}
+    .hue .knob{top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
+    .hexrow{display:flex;gap:8px}
+    .compare{flex:none;display:grid;grid-template-rows:1fr 1fr;width:40px;border-radius:10px;overflow:hidden;border:1px solid var(--le-line)}
+    .hexrow .field{flex:1;height:40px}.hexrow .field.bad{border-color:#e5484d}
+    .hexrow .field span{font:600 14px ui-monospace,Consolas,monospace}
+    .hexrow .field input{font:600 15px ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.04em}
+    .favhead{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;font-weight:700;color:var(--le-muted)}
+    .favhead button{min-height:28px;padding:0 8px;border-color:transparent;font-size:12px;color:var(--le-muted)}
+    .favhead button[aria-pressed=true]{background:var(--le-accent-soft);border-color:var(--le-accent);color:var(--le-accent)}
+    .favs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+    .fav{position:relative;aspect-ratio:1;min-height:38px;padding:0;border-radius:11px;border:1px solid rgba(0,0,0,.14)}
+    .fav.empty{border:1.5px dashed var(--le-line);background:transparent;color:var(--le-muted);font-size:18px;font-weight:400}
+    .fav.pick{box-shadow:0 0 0 2px var(--le-bg),0 0 0 4px var(--le-accent)}
+    .fav .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--le-text);color:var(--le-bg);display:none;place-items:center;font-size:13px;line-height:1}
+    .favs.editing .fav:not(.empty) .x{display:grid}
+    .favs.editing .fav:not(.empty){outline:2px dashed var(--le-accent);outline-offset:2px}
+    #color-note{margin:-4px 0 0;min-height:1.4em;font-size:11.5px;color:var(--le-muted)}
+    .acts{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:6px}
+    .acts button{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:12.5px}
+    @media (pointer:coarse){.field input,input[type=search]{font-size:16px}button,.field{min-height:40px;height:auto}.favhead button{min-height:32px}}
   </style>
   <section hidden data-i18n-aria="panel.aria">
     <header><b>${ICON_DOC}<span data-i18n="panel.title"></span></b>
@@ -1878,6 +2381,21 @@ ${transcript}
       <label class="field grow" data-i18n-title="hud.hint"><span data-i18n="hud.label"></span><input id="hud" type="text" data-i18n-ph="hud.ph" data-i18n-aria="hud.aria"></label>
       <label class="field turn"><span data-i18n="turn.label"></span><input id="number" type="text" inputmode="numeric" placeholder="82" data-i18n-aria="turn.aria"></label>
       <button id="byTurn" type="button" data-i18n="save" data-i18n-aria="turn.save.aria"></button></div></div>
+    <details id="colors" hidden><summary><span data-i18n="colors.summary"></span><span class="dots" id="color-dots" aria-hidden="true"></span></summary>
+      <div class="picker">
+        <div class="tabs" id="color-tabs" role="tablist" data-i18n-aria="colors.tabs">${HTML_COLOR_KEYS.map(key =>
+          '<button type="button" role="tab" data-key="' + key + '"><i></i><span data-i18n="colors.' + key + '"></span></button>').join('')}</div>
+        <div class="sv" id="color-sv" tabindex="0" role="slider" data-i18n-aria="colors.sv"><div class="knob"></div></div>
+        <div class="hue" id="color-hue" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="360" data-i18n-aria="colors.hue"><div class="knob"></div></div>
+        <div class="hexrow"><div class="compare" data-i18n-title="colors.compare"><span id="color-now"></span><span id="color-was"></span></div>
+          <label class="field" id="color-hex-field"><span>#</span><input id="color-hex" type="text" inputmode="text" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-aria="colors.hex"></label></div>
+        <div class="favhead"><span data-i18n="colors.favs"></span><span><button type="button" id="fav-save" data-i18n="colors.saveFav"></button><button type="button" id="fav-edit" aria-pressed="false"></button></span></div>
+        <div class="favs" id="favs"></div>
+        <p id="color-note" aria-live="polite"></p>
+        <div class="acts"><button type="button" id="color-revert" data-i18n="colors.revert" data-i18n-title="colors.revert.title"></button>
+          <button type="button" id="color-import" data-i18n="colors.import" data-i18n-title="colors.import.title"></button>
+          <button type="button" id="color-ok" class="primary">${ICON_CHECK}<span data-i18n="colors.ok"></span></button></div>
+      </div></details>
     <details id="search"><summary data-i18n="search.summary"></summary><input id="query" type="search" data-i18n-ph="search.ph" data-i18n-aria="search.aria"><select id="choices" size="5" data-i18n-aria="choices.aria"></select></details>
     <details id="cleaner" class="switches"><summary data-i18n="clean.summary"></summary>
     ${Object.entries(cleanerLabels).map(([key, label]) =>
@@ -1911,8 +2429,268 @@ ${transcript}
     input.addEventListener('change', () => {
       const html = chosenFormat() === 'html';
       $('#html-options').hidden = chosenFormat() === 'md';
+      $('#colors').hidden = !html;
       if (cleaner.images === undefined) $('#clean-images').checked = !html;
     });
+  });
+
+  // ── HTML 색 고르개 ──
+  // 확인한 색은 사이트마다 따로 둔다(chirona.turnExport.htmlColors = { 사이트: {background, narration, dialogue, user, userNarration} }).
+  // 확인 전이면 저장본은 지금처럼 사이트 색을 그대로 쓴다. 즐겨찾기 5칸은 사이트와 상관없이 하나.
+  const htmlColorsKey = 'chirona.turnExport.htmlColors';
+  const favColorsKey = 'chirona.turnExport.favColors';
+  const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
+  function savedHtmlColors() {
+    const all = readJson(htmlColorsKey);
+    return all && typeof all === 'object' ? htmlColorSet(all[SITE_KEY]) : null;
+  }
+  const hex6 = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
+  function parseHex(text) {
+    let v = String(text).trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(v)) v = v.replace(/./g, c => c + c);
+    return /^[0-9a-f]{6}$/i.test(v) ? [0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16)) : null;
+  }
+  const rgbHex = rgb => '#' + rgb.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+  // #rrggbbaa 는 바탕 위에 섞어 불투명으로(저장본 색은 불투명 다섯 칸이다)
+  function flatColor(value, background) {
+    const hex = typeof value === 'string' ? hexColor(value.trim()) : '';
+    if (!hex) return '';
+    if (hex.length === 7) return hex;
+    const a = parseInt(hex.slice(7), 16) / 255, fg = parseHex(hex.slice(0, 7)), bg = parseHex(background) || [0, 0, 0];
+    return rgbHex(fg.map((v, i) => v * a + bg[i] * (1 - a)));
+  }
+  function hsvRgb(h, s, v) {
+    const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5), f(3), f(1)].map(x => x * 255);
+  }
+  function rgbHsv([r, g, b]) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+  }
+  // 화면 바탕: 메시지 글에서 위로 올라가며 처음 불투명한 바탕(티팟은 말풍선 바탕이 된다)
+  const MESSAGE_PROBE = { teapot: '[data-capture-speaker]', caveduck: 'div[id^="chat-message-"]', rofan: 'div[data-turn="true"]',
+    plaitoon: '.markdown-container', crack: '.wrtn-markdown' };
+  function pageBackground() {
+    for (let node = document.querySelector(MESSAGE_PROBE[SITE_KEY]) || document.body; node; node = node.parentElement) {
+      const hex = hexColor(getComputedStyle(node).backgroundColor);
+      if (hex && (hex.length === 7 || parseInt(hex.slice(7), 16) > 200)) return hex.slice(0, 7);
+    }
+    return '';
+  }
+  // 사이트에 지정된 글씨 색. 사이트 설정 → 화면에 칠해진 색 → 발췌기 기본값 순으로 채운다.
+  async function siteSetColors() {
+    const dark = ui.host?.dataset.theme === 'dark';
+    const read = {};
+    const put = (key, value) => { if (!read[key] && typeof value === 'string' && value.trim()) read[key] = value.trim(); };
+    try {
+      if (TEAPOT && room) {   // 방마다 다르다: 방 설정(states)의 색 칸
+        const states = (await teapotGet(encodeURIComponent(room) + '/states'))?.states;
+        const seen = new Set();
+        const find = (value, depth) => {
+          if (!value || typeof value !== 'object' || depth > 6 || seen.has(value)) return null;
+          seen.add(value);
+          if ('italic_color' in value || 'dialog_color' in value) return value;
+          for (const child of Object.values(value)) { const hit = find(child, depth + 1); if (hit) return hit; }
+          return null;
+        };
+        const set = find(states, 0);
+        if (set) {
+          put('dialogue', set.dialog_color || set.color); put('narration', set.italic_color);
+          put('user', set.input_dialog_color || set.input_color); put('userNarration', set.input_italic_color);
+          put('background', set.bubble_style?.background || set.background_color);
+        }
+      } else if (CAVEDUCK) {   // 브라우저 전체: localStorage chat-setting(빈 칸은 사이트 CSS 변수)
+        const c = readJson('chat-setting')?.state?.textColor || {};
+        put('dialogue', c.characterDialogueMessage); put('narration', c.characterDescriptionMessage);
+        put('user', c.userDialogueMessage); put('userNarration', c.userDescriptionMessage);
+      } else if (PLAITOON) {   // 브라우저 전체: localStorage chatStyleSettings(밝은 화면은 …Light)
+        const c = readJson('chatStyleSettings') || {}, L = dark ? '' : 'Light';
+        const root = getComputedStyle(document.documentElement);
+        put('dialogue', c['characterMessageColor' + L] || root.getPropertyValue('--character-message'));
+        put('narration', c['characterSituationColor' + L] || root.getPropertyValue('--character-situation'));
+        put('user', c['userMessageColor' + L] || root.getPropertyValue('--user-message'));
+        put('userNarration', c['userSituationColor' + L] || root.getPropertyValue('--user-situation'));
+      } else if (!ROFAN) {   // 크랙: 사용자 설정 없이 테마 색. 캐릭터 글(부모 w-full) · 유저 글(부모 w-auto)의 p · em
+        const boxes = [...document.querySelectorAll('.wrtn-markdown')];
+        const mine = boxes.filter(box => box.parentElement?.classList.contains('w-auto')), theirs = boxes.filter(box => !mine.includes(box));
+        put('dialogue', commonColor(within(theirs, 'p'))); put('narration', commonColor(within(theirs, 'em')));
+        put('user', commonColor(within(mine, 'p'))); put('userNarration', commonColor(within(mine, 'em')));
+      }
+    } catch {}
+    if (TURN_BUBBLE) for (const [key, value] of Object.entries(pageColors())) put(key, value);   // 로판은 여기서(말풍선의 인라인 색)
+    put('background', pageBackground());
+    const base = SITE_COLORS[SITE_KEY], fallback = base ? (dark ? base : base.light) : null;
+    const background = hex6(flatColor(read.background || '', '#000000')) || (dark ? '#1e1d26' : '#fbf9f5');
+    const ink = getComputedStyle(document.body).color;
+    const out = { background }, missing = [];
+    for (const key of HTML_COLOR_KEYS.slice(1)) {
+      out[key] = flatColor(read[key] || '', background);
+      if (!out[key]) { missing.push(key); out[key] = flatColor(fallback?.[key] || (key === 'narration' || key === 'userNarration' ? '' : ink) || ink, background) || (dark ? '#ecebf4' : '#292728'); }
+    }
+    return { colors: out, partial: missing.length > 0 };
+  }
+
+  const picker = { key: 'narration', colors: null, committed: null, hsv: [0, 0, 0], editing: false, importing: 0 };
+  let favs = readJson(favColorsKey);
+  favs = (Array.isArray(favs) && favs.length === 5 ? favs : Array(5).fill(null)).map(v => hex6(v) || null);
+  const colorNote = text => { $('#color-note').textContent = text; };
+  function paintTabs() {
+    for (const tab of $('#color-tabs').children) {
+      tab.setAttribute('aria-selected', tab.dataset.key === picker.key);
+      tab.firstElementChild.style.background = picker.colors[tab.dataset.key];
+    }
+    $('#color-dots').innerHTML = HTML_COLOR_KEYS.map(key => '<i style="background:' + picker.colors[key] + '"></i>').join('');
+  }
+  function paintFavs() {
+    const now = picker.colors[picker.key];
+    $('#favs').classList.toggle('editing', picker.editing);
+    $('#favs').innerHTML = favs.map((hex, i) => hex
+      ? '<button type="button" class="fav' + (hex === now ? ' pick' : '') + '" data-i="' + i + '" style="background:' + hex + '" aria-label="' + escape(t('colors.slot', { n: i + 1, hex })) + '"><span class="x" data-x="' + i + '" aria-hidden="true">×</span></button>'
+      : '<button type="button" class="fav empty" data-i="' + i + '" aria-label="' + escape(t('colors.slotEmpty', { n: i + 1 })) + '">+</button>').join('');
+    $('#fav-edit').setAttribute('aria-pressed', picker.editing);
+    $('#fav-edit').textContent = t(picker.editing ? 'colors.editDone' : 'colors.edit');
+  }
+  // 고르개 상태(hsv) → 화면 · 지금 칸 색
+  function paintPicker(fromHex) {
+    const [h, sat, v] = picker.hsv, hex = rgbHex(hsvRgb(h, sat, v));
+    picker.colors[picker.key] = hex;
+    const sv = $('#color-sv'), hue = $('#color-hue');
+    sv.style.setProperty('--hue', 'hsl(' + h + ' 100% 50%)');
+    Object.assign(sv.firstElementChild.style, { left: sat * 100 + '%', top: (1 - v) * 100 + '%', background: hex });
+    Object.assign(hue.firstElementChild.style, { left: h / 360 * 100 + '%', background: 'hsl(' + h + ' 100% 50%)' });
+    sv.setAttribute('aria-valuetext', Math.round(sat * 100) + '% · ' + Math.round(v * 100) + '%');
+    hue.setAttribute('aria-valuenow', Math.round(h));
+    $('#color-now').style.background = hex;
+    if (!fromHex) { $('#color-hex').value = hex.slice(1).toUpperCase(); $('#color-hex-field').classList.remove('bad'); }
+    paintTabs();
+    for (const fav of $('#favs').children) fav.classList.toggle('pick', favs[fav.dataset.i] === hex);
+  }
+  function setPickerHex(hex, fromHex) {
+    const rgb = parseHex(hex);
+    if (!rgb) return false;
+    const [h, sat, v] = rgbHsv(rgb);
+    picker.hsv = [sat && v ? h : picker.hsv[0], sat, v];   // 회색은 색상이 없으니 막대 자리를 그대로 둔다
+    paintPicker(fromHex);
+    return true;
+  }
+  function selectColor(key) {
+    picker.key = key;
+    $('#color-was').style.background = picker.committed?.[key] || picker.colors[key];
+    paintFavs();
+    setPickerHex(picker.colors[key]);
+  }
+  async function importColors(note = true) {
+    const ticket = ++picker.importing;
+    if (note) colorNote(t('colors.n.importing'));
+    const { colors, partial } = await siteSetColors();
+    if (ticket !== picker.importing) return;   // 그사이 또 눌렀으면 뒤의 것만
+    picker.colors = colors;
+    selectColor(picker.key);
+    if (note) colorNote(t('colors.n.imported') + (partial ? ' ' + t('colors.n.partial') : ''));
+  }
+  let pickerReady = false;
+  async function openPicker() {
+    if (pickerReady) return;
+    pickerReady = true;
+    picker.committed = savedHtmlColors();
+    if (picker.committed) { picker.colors = { ...picker.committed }; selectColor(picker.key); colorNote(''); }
+    else { picker.colors = Object.fromEntries(HTML_COLOR_KEYS.map(key => [key, '#888888'])); paintTabs(); await importColors(false); colorNote(t('colors.n.auto')); }
+  }
+  $('#colors').addEventListener('toggle', () => { if ($('#colors').open) openPicker(); });
+  function dragOn(el, move) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !picker.colors) return;
+      el.setPointerCapture(e.pointerId);
+      el.focus({ preventScroll: true });
+      const at = ev => { const box = el.getBoundingClientRect(); move(Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width)), Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height))); };
+      at(e);
+      const stop = () => { el.removeEventListener('pointermove', at); el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop); };
+      el.addEventListener('pointermove', at); el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+    });
+  }
+  dragOn($('#color-sv'), (x, y) => { picker.hsv[1] = x; picker.hsv[2] = 1 - y; paintPicker(); });
+  dragOn($('#color-hue'), x => { picker.hsv[0] = Math.min(x * 360, 359.9); paintPicker(); });
+  $('#color-sv').addEventListener('keydown', e => {
+    const step = e.shiftKey ? 0.1 : 0.02, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+    if (!d || !picker.colors) return;
+    e.preventDefault();
+    picker.hsv[1] = Math.min(1, Math.max(0, picker.hsv[1] + d[0])); picker.hsv[2] = Math.min(1, Math.max(0, picker.hsv[2] + d[1])); paintPicker();
+  });
+  $('#color-hue').addEventListener('keydown', e => {
+    const step = e.shiftKey ? 15 : 3, d = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step }[e.key];
+    if (!d || !picker.colors) return;
+    e.preventDefault();
+    picker.hsv[0] = (picker.hsv[0] + d + 360) % 360; paintPicker();
+  });
+  $('#color-hex').addEventListener('input', e => {
+    const text = e.target.value.replace(/[^0-9a-f#]/gi, '');
+    if (text !== e.target.value) e.target.value = text;
+    const ok = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(text);
+    $('#color-hex-field').classList.toggle('bad', !ok && text.replace('#', '').length >= 6);
+    if (ok && picker.colors) setPickerHex(text, true);
+  });
+  $('#color-hex').addEventListener('blur', () => { if (picker.colors) paintPicker(); });   // 덜 친 값은 지금 색으로
+  $('#color-hex').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  $('#color-hex').addEventListener('paste', e => {
+    const text = (e.clipboardData?.getData('text') || '').trim();
+    if (parseHex(text) && picker.colors) { e.preventDefault(); setPickerHex(text); }
+  });
+  $('#color-tabs').addEventListener('click', e => {
+    const tab = e.target.closest('[data-key]');
+    if (tab && picker.colors) { picker.editing = false; colorNote(''); selectColor(tab.dataset.key); }
+  });
+  $('#favs').addEventListener('click', e => {
+    if (!picker.colors) return;
+    const x = e.target.closest('[data-x]'), now = picker.colors[picker.key];
+    if (x && picker.editing) {
+      favs[x.dataset.x] = null;
+      writeJson(favColorsKey, favs); paintFavs(); colorNote(t('colors.n.cleared', { n: +x.dataset.x + 1 }));
+      return;
+    }
+    const slot = e.target.closest('.fav');
+    if (!slot) return;
+    const i = +slot.dataset.i;
+    if (!favs[i] || picker.editing) {
+      const was = favs[i];
+      favs[i] = now;
+      writeJson(favColorsKey, favs); paintFavs();
+      colorNote(t(was ? 'colors.n.replaced' : 'colors.n.saved', { n: i + 1, hex: now.toUpperCase() }));
+      return;
+    }
+    setPickerHex(favs[i]); colorNote('');
+  });
+  $('#fav-save').addEventListener('click', () => {
+    if (!picker.colors) return;
+    const now = picker.colors[picker.key];
+    if (favs.includes(now)) { colorNote(t('colors.n.dup')); return; }
+    const i = favs.indexOf(null);
+    if (i < 0) { picker.editing = true; paintFavs(); colorNote(t('colors.n.full')); return; }
+    favs[i] = now;
+    writeJson(favColorsKey, favs); paintFavs(); colorNote(t('colors.n.saved', { n: i + 1, hex: now.toUpperCase() }));
+  });
+  $('#fav-edit').addEventListener('click', () => {
+    picker.editing = !picker.editing;
+    if (picker.colors) paintFavs();
+    colorNote(picker.editing ? t('colors.n.editHint') : '');
+  });
+  $('#color-revert').addEventListener('click', async () => {
+    if (!picker.colors) return;
+    if (picker.committed) { picker.colors = { ...picker.committed }; selectColor(picker.key); colorNote(t('colors.n.reverted')); }
+    else { await importColors(false); colorNote(t('colors.n.auto')); }
+  });
+  $('#color-import').addEventListener('click', () => { if (picker.colors) importColors(); });
+  $('#color-ok').addEventListener('click', () => {
+    if (!picker.colors) return;
+    const all = readJson(htmlColorsKey);
+    const next = { ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}), [SITE_KEY]: { ...picker.colors } };
+    if (!writeJson(htmlColorsKey, next)) { colorNote(t('colors.n.storeFail')); return; }
+    picker.committed = { ...picker.colors };
+    $('#color-was').style.background = picker.committed[picker.key];
+    colorNote(t('colors.n.applied'));
   });
 
   // 크랙 화면의 밝기를 따른다. 테일윈드 dark 클래스 → 배경색 밝기 → 시스템 설정 순.
@@ -1939,10 +2717,12 @@ ${transcript}
   dock.innerHTML = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--icon_secondary,currentColor)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg><span class="whitespace-nowrap overflow-hidden text-ellipsis typo-text-sm_leading-none_medium"></span>`;
   const plus = document.createElement('button');
   plus.type = 'button';
-  // 입력창 버튼 줄의 그림 크기에 맞춘 ψ. 새 사이트에선 옆 그림보다 살짝 흐린 회색, 크랙은 옆 그림 색 그대로.
-  const psi = size => '<span aria-hidden="true" style="display:inline-block;min-width:' + size + 'px;' +
-    'font:500 ' + (size + 2) + 'px/1 Georgia,\'Times New Roman\',serif;text-align:center;' +
-    'color:' + (HEADER_SITE ? '#9ca3af' : 'inherit') + '">ψ</span>';
+  // 입력창 버튼 줄의 그림 크기에 맞춘 갈퀴(로그를 긁어모은다). 글자(ψ)는 글꼴마다 높이 · 굵기가 달라 옆 그림과 안 맞아 SVG 로 그린다.
+  // 새 사이트에선 옆 그림보다 살짝 흐린 회색, 크랙은 옆 그림 색 그대로.
+  const psi = size => '<svg aria-hidden="true" data-le-icon="rake" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" ' +
+    'style="display:block;flex:none;color:' + (HEADER_SITE ? '#9ca3af' : 'inherit') + '" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13.5V20.5"/>' +
+    '<path d="M5 2.5v8a7 3 0 0 0 14 0v-8"/><path d="M9.5 2.5v10.8M14.5 2.5v10.8"/></svg>';
   plus.innerHTML = psi(PLAITOON || CAVEDUCK ? 18 : 16);
   const toolbarClass = 'relative inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-border bg-card text-line-gray-1 transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-focus typo-text-sm_leading-none_bold';
   plus.className = toolbarClass;
@@ -1960,7 +2740,7 @@ ${transcript}
       (!el.checkVisibility || el.checkVisibility({opacityProperty:true, visibilityProperty:true}));
   }
 
-  // 저장 버튼(ψ)은 입력창 아래 버튼 줄에 둔다. 모양(class)은 옆 버튼 것을 빌린다. 그림으로 찾아 화면 언어와 무관하다.
+  // 저장 버튼(갈퀴 그림)은 입력창 아래 버튼 줄에 둔다. 모양(class)은 옆 버튼 것을 빌린다. 그림으로 찾아 화면 언어와 무관하다.
   //   플레이툰: 상황 설명(*) · 단축어(/) 묶음 끝.   케이브덕: 더 보기 · 모델 · 메모리 · 단축어 묶음 끝.
   //   티팟: 사진 첨부 버튼 뒤.                      로판AI: 오른쪽 별표(*) 버튼 앞.
   // 못 찾으면 화면 오른쪽 아래에 띄운다.
@@ -2166,30 +2946,49 @@ ${transcript}
     try { return await response.json(); } catch { throw Error(t('err.t.format')); }
   }
   // 위젯(JSX) 코드는 방 설정(states)에 있다. 없으면 캐릭터 상세에서 찾는다. 못 읽어도 대화 저장은 그대로 한다(위젯은 값 표로).
-  async function teapotComponents(room, meta) {
+  // 같은 방 설정에 페르소나 이름(states.user.user_profile.user_name)도 있다 — {user} 자리와 유저 이름표에 쓴다.
+  async function teapotRoomInfo(room, meta) {
     const pick = list => (Array.isArray(list) ? list : [])
       .filter(c => c && c.enabled !== false && /^[A-Za-z_]\w*$/.test(c.name) && typeof c.code === 'string' && c.code.trim())
       .map(c => ({ name: c.name, code: c.code }));
+    let components = [], persona = '', detail = null;
     try {
-      const found = pick((await teapotGet(room + '/states'))?.states?.jsx_component?.components);
-      if (found.length) return found;
+      const states = (await teapotGet(room + '/states'))?.states;
+      const name = states?.user?.user_profile?.user_name;
+      if (typeof name === 'string') persona = name.trim().slice(0, 80);
+      components = pick(states?.jsx_component?.components);
     } catch {}
     try {
-      if (meta?.oc_id) return pick((await teapotGet(encodeURIComponent(meta.oc_id) + '?include=detail', 'characters/'))?.jsx_components);
+      if (meta?.oc_id) detail = await teapotGet(encodeURIComponent(meta.oc_id) + '?include=detail', 'characters/');
     } catch {}
-    return [];
+    if (!components.length) components = pick(detail?.jsx_components);
+    return { components, persona, cast: teapotCast(detail, meta) };
   }
-  let teapotCache = null;   // { room, meta, components }
+  // {{char::이름}} 말풍선의 이름 · 그림: 캐릭터 상세의 characters(표시 이름 · 그림), 대표 캐릭터, 방의 캐릭터(티팟 화면과 같은 순서로 덮어씀).
+  function teapotCast(detail, meta) {
+    const cast = new Map();
+    const put = (key, name, image) => {
+      const k = teapotCastKey(key);
+      if (k && typeof name === 'string' && name.trim()) cast.set(k, { name: name.trim().slice(0, 48), image: typeof image === 'string' ? image : '' });
+    };
+    for (const c of Array.isArray(detail?.characters) ? detail.characters : []) put(c?.name, c?.display_name || c?.name, c?.image);
+    if (detail?.char_name) put(detail.char_name, detail.char_name, detail.image);
+    if (meta?.oc_name) put(meta.oc_name, meta.oc_name, meta.oc_image);
+    return cast;
+  }
+  let teapotCache = null;   // { room, meta, components, persona, names, cast, speakers }
   async function teapotPage(id, cursor) {
     const room = encodeURIComponent(id);
     if (teapotCache?.room !== id) {
       const meta = await teapotGet(room + '?include_deleted=true');
-      teapotCache = { room: id, meta, components: await teapotComponents(room, meta) };
+      const { components, persona, cast } = await teapotRoomInfo(room, meta);
+      teapotCache = { room: id, meta, components, persona, names: new Set(components.map(c => c.name)), cast, speakers: new Map() };
     }
+    if (!cursor) teapotCache.speakers = new Map();   // 새로 모을 때마다(앞 저장의 이름이 남지 않게)
     const query = '?limit=' + TEAPOT_PAGE + (cursor ? '&before_index=' + encodeURIComponent(cursor) : '');
     const page = await teapotGet(room + '/messages' + query);
     if (!Array.isArray(page?.messages)) throw Error(t('err.t.format'));
-    return teapotRows(page, teapotCache.meta);
+    return teapotRows(page, teapotCache.meta, { names: teapotCache.names, user: teapotCache.persona, cast: teapotCache.cast, speakers: teapotCache.speakers });
   }
 
   // 티팟 JSX 위젯을 내보낸 HTML 안에서 되살리는 두 조각. 티팟 화면과 같은 방식이다:
@@ -2199,8 +2998,13 @@ ${transcript}
   const JSX_CDN = 'https://unpkg.com/';
   const JSX_PAGE_LIBS = '<script src="' + JSX_CDN + '@babel/standalone@7.26.4/babel.min.js" crossorigin="anonymous"></script>';
   const JSX_PAGE_SCRIPT = `(() => {
-  let lib = null;
+  let lib = null, react;
   const source = () => { try { return JSON.parse(document.getElementById('wih-jsx').textContent); } catch { return []; } };
+  // 저장할 때 넣어 둔 React(있으면): 틀이 unpkg 에 못 닿아도 이걸로 살린다
+  const reactText = () => {
+    if (react === undefined) { try { react = JSON.parse(document.getElementById('wih-react')?.textContent || 'null'); } catch { react = null; } }
+    return react;
+  };
   const compile = code => Babel.transform(code, { presets: [['typescript', { isTSX: true, allExtensions: true }], 'react'], filename: 'widget.tsx', sourceType: 'script' }).code;   // 위젯 코드는 TypeScript 일 수도 있다
   const frameOf = win => [...document.querySelectorAll('iframe.widget-jsx')].find(f => f.contentWindow === win);
   addEventListener('message', event => {
@@ -2209,12 +3013,20 @@ ${transcript}
     if (data.type === 'wih-widget-height') {
       const h = Number(data.height);
       if (h > 0) frame.style.blockSize = Math.min(h, 6000) + 'px';
-    } else if (data.type === 'wih-widget-ready' && typeof Babel !== 'undefined') {
+    } else if (data.type === 'wih-widget-ready') {
+      if (data.needReact && !reactText()) return;   // 틀이 아직 unpkg 의 React 를 읽는 중: 준비되면 다시 묻는다
       try {
-        if (lib === null) lib = source().filter(c => /^[A-Za-z_]\\w*$/.test(c.name)).map(c => {   // 위젯마다 따로(같은 이름 const 가 부딪치지 않게)
-          try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
-        });
-        event.source.postMessage({ type: 'wih-widget-code', lib, tag: compile('(' + frame.dataset.tag + ')') }, '*');
+        if (lib === null) {
+          const parts = source().filter(c => /^[A-Za-z_]\\w*$/.test(c.name));
+          if (parts.some(c => typeof c.compiled === 'string')) lib = parts.map(c => typeof c.compiled === 'string' ? c.compiled : '');   // 저장할 때 컴파일해 둔 것
+          else if (typeof Babel !== 'undefined') lib = parts.map(c => {   // 위젯마다 따로(같은 이름 const 가 부딪치지 않게)
+            try { return compile(c.code + '\\n;self[' + JSON.stringify(c.name) + '] = ' + c.name + ';'); } catch (error) { console.warn('[widget]', c.name, error); return ''; }
+          });
+          else return;   // Babel 을 아직 읽는 중: 틀이 다시 묻는다
+        }
+        let widget = null;
+        try { widget = JSON.parse(frame.dataset.widget); } catch {}
+        event.source.postMessage({ type: 'wih-widget-code', lib, widget, react: data.needReact ? reactText() : null }, '*');
       } catch (error) { console.warn('[widget]', error); }
     }
   });
@@ -2269,8 +3081,8 @@ ${JSX_PAGE_LIBS}
     .filter(line => /[\\p{L}\\p{N}]/u.test(line)).join('\\n');
   addEventListener('message', async event => {
     const data = event.data;
-    if (event.source !== parent || !data || data.type !== 'wih-render' || !Array.isArray(data.tags)) return;
-    let out = [];
+    if (event.source !== parent || !data || data.type !== 'wih-render' || !Array.isArray(data.items)) return;
+    let out = [], compiled = [], react = null;
     try {
       ${JSX_GLOBALS}
       // '화면에 보이면 시작'하는 위젯도 바로 그리게: 모든 상자가 보인다고 알린다(저장용 그림에서만)
@@ -2278,25 +3090,45 @@ ${JSX_PAGE_LIBS}
         observe(target) { setTimeout(() => this.callback([{ isIntersecting: true, intersectionRatio: 1, target }], this), 0); }
         unobserve() {} disconnect() {} takeRecords() { return []; } };
       for (const part of Array.isArray(data.lib) ? data.lib : []) {   // 위젯마다 따로 컴파일 · 실행, 이름은 전역으로
-        if (!part || !/^[A-Za-z_]\\w*$/.test(part.name)) continue;
-        try { (0, eval)(compile(String(part.code) + '\\n;self[' + JSON.stringify(part.name) + '] = ' + part.name + ';')); } catch {}
+        let code = '';
+        if (part && /^[A-Za-z_]\\w*$/.test(part.name)) {
+          try { code = compile(String(part.code) + '\\n;self[' + JSON.stringify(part.name) + '] = ' + part.name + ';'); (0, eval)(code); } catch {}
+        }
+        compiled.push(code);   // 저장본은 이 컴파일된 코드를 그대로 쓴다(열 때 Babel 이 필요 없다)
       }
+      // 위젯이 머리(head)에 넣는 <style> 은 그 위젯 이름에만 붙인다(남의 위젯 스타일까지 모든 틀에 싣지 않게).
       const before = new Set(document.head.querySelectorAll('style'));
-      const boxes = data.tags.map(tag => {
+      const owned = new Map(), seen = new Set(before);
+      const boxes = data.items.map(item => {
         const box = document.createElement('div');
+        box.style.display = 'flow-root';   // 안쪽 여백까지 높이에 넣는다
         document.body.append(box);
         try {
-          const element = (0, eval)(compile('(' + tag + ')'));
+          const widget = item && self[item.name];
+          if (typeof widget !== 'function') throw Error('no widget');
           const root = ReactDOM.createRoot(box);
-          ReactDOM.flushSync(() => root.render(element));
+          ReactDOM.flushSync(() => root.render(React.createElement(widget, item.props && typeof item.props === 'object' ? item.props : {})));
         } catch { box.dataset.failed = '1'; }
+        const fresh = [...document.head.querySelectorAll('style')].filter(style => !seen.has(style));
+        fresh.forEach(style => seen.add(style));
+        if (fresh.length && item) owned.set(item.name, (owned.get(item.name) || '') + fresh.map(style => style.outerHTML).join(''));
         return box;
       });
       await new Promise(done => setTimeout(done, 400));   // 처음 한 번 도는 효과(시계 · 애니메이션 시작값)까지
-      const added = [...document.head.querySelectorAll('style')].filter(style => !before.has(style)).map(style => style.outerHTML).join('');
-      out = boxes.map(box => box.dataset.failed || !box.innerHTML.trim() ? null : { html: added + box.innerHTML, text: widgetText(box) });
+      const late = [...document.head.querySelectorAll('style')].filter(style => !seen.has(style)).map(style => style.outerHTML).join('');
+      out = boxes.map((box, i) => box.dataset.failed || !box.innerHTML.trim() ? null
+        : { html: (owned.get(data.items[i]?.name) || '') + late + box.innerHTML, text: widgetText(box), height: Math.ceil(box.getBoundingClientRect().height) });
     } catch {}
-    parent.postMessage({ type: 'wih-rendered', html: out }, '*');
+    // React 글을 저장본에 함께 넣으려고 받아 둔다(방금 읽은 것이라 캐시에서 온다). 못 받으면 저장본은 예전처럼 unpkg 에서 읽는다.
+    // 받기는 5초까지만: 늦으면 꾸러미 없이(예전 방식) 보내고, 이미 그린 그림은 그대로 쓴다. MD 저장은 받지 않는다.
+    if (data.react) {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
+      try {
+        react = await Promise.all(${JSON.stringify(['react@18.3.1/umd/react.production.min.js', 'react-dom@18.3.1/umd/react-dom.production.min.js'])}
+          .map(path => fetch(${JSON.stringify('https://unpkg.com/')} + path, { signal: stop.signal }).then(r => r.ok ? r.text() : Promise.reject(Error(r.status)))));
+      } catch { react = null; } finally { clearTimeout(timer); }
+    }
+    parent.postMessage({ type: 'wih-rendered', html: out, compiled, react }, '*');
   });
   let tries = 0;
   const ready = () => {
@@ -2305,9 +3137,12 @@ ${JSX_PAGE_LIBS}
   };
   ready();
 })();<\/script></body></html>`;
-  // tags → Map(tag → { html: 안전하게 거른 HTML, text: 화면 글 }). 실패 · 시간 초과면 빈 Map(값 표로 대신한다).
-  function teapotPrerender(components, tags, timeout = 30000) {
-    const unique = [...new Set(tags.filter(tag => typeof tag === 'string' && tag))];
+  // 위젯들 → Map(tag → { html: 안전하게 거른 HTML, text: 화면 글, height: 그린 높이 px }). 실패 · 시간 초과면 빈 Map(값 표로 대신한다).
+  // pack: 저장본에 넣을 React 를 받을지(HTML 저장일 때만)
+  function teapotPrerender(components, widgets, timeout = 30000, pack = false) {
+    const byTag = new Map();
+    for (const widget of widgets) if (typeof widget?.tag === 'string' && widget.tag && !byTag.has(widget.tag)) byTag.set(widget.tag, widget);
+    const unique = [...byTag.keys()];
     if (!components?.length || !unique.length || !document.body) return Promise.resolve(new Map());
     return new Promise(resolve => {
       const frame = document.createElement('iframe');
@@ -2316,7 +3151,7 @@ ${JSX_PAGE_LIBS}
       frame.tabIndex = -1;
       frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:720px;height:600px;border:0;opacity:0;pointer-events:none';
       let finished = false, sent = false;
-      const finish = list => {
+      const finish = (list, compiled, react) => {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
@@ -2326,16 +3161,22 @@ ${JSX_PAGE_LIBS}
         (Array.isArray(list) ? list : []).forEach((item, i) => {
           if (i >= unique.length || !item || typeof item.html !== 'string') return;
           const html = safeWidgetHtml(item.html);
-          if (html.trim()) drawn.set(unique[i], { html, text: typeof item.text === 'string' ? item.text.slice(0, 20000) : '' });
+          const height = Math.min(Math.max(Math.round(Number(item.height) || 0), 0), 6000);
+          if (html.trim()) drawn.set(unique[i], { html, text: typeof item.text === 'string' ? item.text.slice(0, 20000) : '', height });
         });
+        // 저장본을 인터넷 없이 · 빨리 살리는 꾸러미: 컴파일된 위젯 코드 + React 두 파일. 모양이 이상하면 쓰지 않는다(예전 방식).
+        const texts = Array.isArray(react) && react.length === 2 && react.every(text => typeof text === 'string' && text.length > 1000 && text.length < 600000) ? react : null;
+        const code = Array.isArray(compiled) && compiled.length === components.length ? components.map((c, i) => ({ name: c.name, compiled: typeof compiled[i] === 'string' ? compiled[i] : '' })) : null;
+        if (texts && code?.some(c => c.compiled)) drawn.offline = { react: texts, lib: code };
         resolve(drawn);
       };
       const onMessage = event => {
         if (event.source !== frame.contentWindow || !event.data || typeof event.data !== 'object') return;
         if (event.data.type === 'wih-render-ready' && !sent) {
           sent = true;
-          frame.contentWindow.postMessage({ type: 'wih-render', lib: components.map(c => ({ name: c.name, code: c.code })), tags: unique }, '*');
-        } else if (event.data.type === 'wih-rendered') finish(event.data.html);
+          const items = unique.map(tag => ({ name: byTag.get(tag).name, props: byTag.get(tag).props || {} }));
+          frame.contentWindow.postMessage({ type: 'wih-render', lib: components.map(c => ({ name: c.name, code: c.code })), items, react: pack }, '*');
+        } else if (event.data.type === 'wih-rendered') finish(event.data.html, event.data.compiled, event.data.react);
       };
       const timer = setTimeout(() => finish([]), timeout);
       window.addEventListener('message', onMessage);
@@ -2343,10 +3184,11 @@ ${JSX_PAGE_LIBS}
       document.body.append(frame);
     });
   }
-  function jsxFrame(fallback) {
+  // offline: 저장본에 React · 컴파일된 코드가 들어 있다 → 틀은 unpkg 를 읽지 않고 바깥 문서에서 받는다.
+  function jsxFrame(fallback, offline = false) {
     return `<!doctype html><html><head>${JSX_HEAD}</head>
 <body><div id="root">${fallback}</div>
-${JSX_REACT}
+${offline ? '' : JSX_REACT}
 <script>(() => {
   const root = document.getElementById('root'), fallback = root.innerHTML;
   const height = () => parent.postMessage({ type: 'wih-widget-height', height: Math.ceil(document.body.scrollHeight) }, '*');
@@ -2355,12 +3197,18 @@ ${JSX_REACT}
   let done = false, tries = 0;
   addEventListener('message', event => {
     const data = event.data;
-    if (done || event.source !== parent || !data || data.type !== 'wih-widget-code' || typeof ReactDOM === 'undefined') return;
+    if (done || event.source !== parent || !data || data.type !== 'wih-widget-code') return;
+    if (typeof ReactDOM === 'undefined' && Array.isArray(data.react)) {
+      for (const text of data.react) { try { (0, eval)(String(text)); } catch (error) { console.warn('[widget]', error); } }
+    }
+    if (typeof ReactDOM === 'undefined') return;
     done = true;
     try {
       ${JSX_GLOBALS}
       for (const code of [].concat(data.lib)) { try { if (code) (0, eval)(code); } catch (error) { console.warn('[widget]', error); } }
-      const element = (0, eval)(data.tag);
+      const widget = data.widget;
+      if (!widget || typeof self[widget.name] !== 'function') throw Error('no widget');
+      const element = React.createElement(self[widget.name], widget.props && typeof widget.props === 'object' ? widget.props : {});
       class Guard extends React.Component {
         constructor(props) { super(props); this.state = { failed: false }; }
         static getDerivedStateFromError() { return { failed: true }; }
@@ -2370,9 +3218,11 @@ ${JSX_REACT}
       setTimeout(height, 60);
     } catch (error) { root.innerHTML = fallback; height(); }
   });
+  // 폰에서는 React · Babel 을 읽는 데 오래 걸릴 수 있어 1분까지 묻는다. React 가 없으면 바깥 문서에 달라고 한다.
+  // 꾸러미 저장본은 React 를 바깥 문서에 달라고 한다. 예전 방식은 unpkg 에서 React 를 다 읽은 뒤에만 묻는다.
   const ready = () => {
-    if (done || tries++ > 80) return;
-    if (typeof ReactDOM !== 'undefined') parent.postMessage({ type: 'wih-widget-ready' }, '*');
+    if (done || tries++ > 240) return;
+    if (${offline ? 'true' : "typeof ReactDOM !== 'undefined'"}) parent.postMessage({ type: 'wih-widget-ready', needReact: typeof ReactDOM === 'undefined' }, '*');
     setTimeout(ready, 250);
   };
   ready();
@@ -2619,19 +3469,23 @@ ${JSX_REACT}
 
   async function download(rows, format, range, matchHUD, repair, characterName) {
     const title = exportTitle();
+    // 내 캐릭터 이름 칸이 비었으면 티팟 페르소나 이름(MD 는 이름을 쓰지 않는다)
+    if (format !== 'md' && !characterName?.trim() && TEAPOT && teapotCache?.room === room && teapotCache.persona) characterName = teapotCache.persona;
     const mime = { md:'text/markdown', html:'text/html', txt:'text/plain' }[format];
     const stats = {};
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
     const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(), diagnostics: diagnosticsOn(),
-      jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
+      avatars: TEAPOT && teapotCache?.room === room ? teapotCache.speakers : null,
+      jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null,
+      htmlColors: format === 'html' ? savedHtmlColors() : null };
     if ((format === 'html' || format === 'md') && opts.jsx && opts.widgets) {
-      const tags = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx').map(w => w.tag));
-      if (tags.length) { message(t('widget.drawing')); opts.jsx.rendered = await teapotPrerender(components, tags); }
+      const widgets = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx'));
+      if (widgets.length) { message(t('widget.drawing')); opts.jsx.rendered = await teapotPrerender(components, widgets, 30000, format === 'html'); }
     }
     const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang, opts)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
     a.href = url;
-    a.download = saveName(title, format);
+    a.download = saveName(title, format, new Date(), SITE_KEY);
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return stats;
