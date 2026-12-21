@@ -13,7 +13,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, teapotSplit, teapotCommand, teapotNames, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName, customColorCss, htmlColorSet };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, teapotSplit, teapotCommand, teapotNames, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName, customColorCss, htmlColorSet, tpLooseJson, tpProps };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -363,7 +363,48 @@ async function test() {
   await teapot();
   await caveduck();
   await rofan();
-  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 · 케이브덕 · 로판AI 검증 통과');
+  securityAndPerf();
+  console.log('소설형·채팅형 HTML 생성, HUD, 복구, 저장 범위, 페이지 요청, 플레이툰 · 티팟 · 케이브덕 · 로판AI · 보안/성능 검증 통과');
+}
+
+function securityAndPerf() {
+  // 1. safeWidgetHtml: 주석 끼워넣기 · 중첩 태그 · 슬래시 속성 · 엔티티 URL · data:SVG · 속성 안 '>' · <style> 차단
+  assert.ok(!/<script/i.test(api.safeWidgetHtml('<sc<!---->ript>alert(1)</sc<!---->ript>')));
+  assert.ok(!/<script/i.test(api.safeWidgetHtml('<scr<script></script>ipt>alert(1)</scr<script></script>ipt>')));
+  assert.equal(api.safeWidgetHtml('<img/src=x/onerror=alert(1)>'), '<img src=x>');
+  assert.equal(api.safeWidgetHtml('<svg/onload=alert(1)>'), '<svg></svg>');
+  assert.equal(api.safeWidgetHtml('<svg><animate onbegin="alert(1)" attributeName="x"></svg>'), '<svg></svg>');
+  assert.equal(api.safeWidgetHtml('<a href="&#106;avascript:alert(1)">x</a>'), '<a>x</a>');
+  assert.equal(api.safeWidgetHtml('<a href="java&#x0a;script:alert(1)">x</a>'), '<a>x</a>');
+  assert.equal(api.safeWidgetHtml('<img src="data:image/svg+xml,<svg onload=alert(1)>">'), '<img>');
+  assert.equal(api.safeWidgetHtml('<a href="data:image/svg+xml,<svg onload=alert(1)>">x</a>'), '<a>x</a>');
+  assert.equal(api.safeWidgetHtml('<div title=">" onclick="alert(1)">x</div>'), '<div title=">">x</div>');
+  assert.equal(api.safeWidgetHtml('<style>body{display:none}</style><div>hi</div>'), '<div>hi</div>', '기본은 <style> 내용까지 제거');
+  assert.equal(api.safeWidgetHtml('<style>.a{color:red}</style><div>hi</div>', { allowStyle: true }), '<style>.a{color:red}</style><div>hi</div>', '프리렌더 sandbox 용 allowStyle');
+  assert.equal(api.safeWidgetHtml('<div style="width:expression(alert(1))">hi</div>'), '<div>hi</div>');
+  assert.equal(api.safeWidgetHtml('<img srcset="https://a.example/1.png 1x, javascript:alert(1) 2x">'), '<img>');
+
+  // 2. 프로토타입 키 충돌 방어 (htmlText · tpProps · plaitoonAssets · tr)
+  assert.equal(api.htmlText('<div>&constructor; &toString;</div>'), '&constructor; &toString;');
+  const props = api.tpProps('<Card __proto__=\'{"polluted":1}\' constructor="x" safe="ok" />');
+  assert.equal(props.polluted, undefined);
+  assert.equal(Object.hasOwn(props, '__proto__'), false);
+  assert.equal(Object.hasOwn(props, 'constructor'), false);
+  assert.equal(props.safe, 'ok');
+  const assets = api.plaitoonAssets('<script>self.__next_f.push([1,"[{\\"assetName\\":\\"toString\\",\\"activationContext\\":null,\\"assetPath\\":\\"https://cdn.example/1.png\\"}]"])</script>');
+  assert.equal(api.plaitoonBody({ parts: [{ type: 'text', text: '{{image:constructor}}' }] }, assets), '{{image:constructor}}');
+  assert.equal(api.tr('ko', 'sum.saved', { n: 2 }), '2개 메시지 저장');
+  assert.equal(api.tr('ko', '{toString}', { n: 2 }), '{toString}');
+
+  // 3. O(N) 성능 회귀 가드 (tpLooseJson 대량 키 · safeWidgetHtml 미닫힘 대량 속성)
+  const bigObj = '{' + Array.from({ length: 4000 }, (_, i) => 'k' + i + ': ' + i).join(', ') + '}';
+  const t0 = Date.now();
+  const parsed = JSON.parse(api.tpLooseJson(bigObj));
+  assert.equal(parsed.k3999, 3999);
+  assert.ok(Date.now() - t0 < 500, 'tpLooseJson 은 O(N)으로 동작해야 해');
+  const t1 = Date.now();
+  api.safeWidgetHtml('<div' + ' a'.repeat(5000) + '=');
+  assert.ok(Date.now() - t1 < 500, 'safeWidgetHtml 은 ReDoS 없이 O(N)으로 동작해야 해');
 }
 
 // 플레이툰. 실제 대화는 올리지 않는다 — 아래는 꾸며 낸 대화로 응답 꼴만 실물과 같게 맞췄다.

@@ -25,7 +25,7 @@ const DROP = new RegExp('^(?:' + [
   'narration_dialogue_breaks_added', 'dialogue_names_bolded', 'pc_name', 'ai_turns', 'user_turns', 'ai_split_[a-z_]+', 'plain_[a-z_]+',
 ].join('|') + ')$');
 const CLASS = { 'cracksafe-reader': 'wih-reader' };
-const mapClass = name => CLASS[name] || name.replace(/^cs-site-/, 'wih-site-');
+const mapClass = name => Object.hasOwn(CLASS, name) ? CLASS[name] : name.replace(/^cs-site-/, 'wih-site-');
 const READER_CLASS = /^(?:cracksafe-reader|wih-reader|cs-site-[a-z]+|wih-site-[a-z]+)$/;
 // 옛 파일 이름: 제목_방ID끝6자_구간_2026-12-12T12-03-04-393Z.md (구간에는 _ 가 없다). 시각은 UTC.
 const OLD_NAME = /^(.+)_([^_]{1,6})_([^_]+)_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?: \(\d+\))?\.md$/;
@@ -128,7 +128,7 @@ function freeName(dir, name, taken) {
 function* notes(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) { if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.wih-backup-')) yield* notes(path.join(dir, entry.name)); }
-    else if (/\.md$/i.test(entry.name)) yield path.join(dir, entry.name);
+    else if (entry.isFile() && /\.md$/i.test(entry.name)) yield path.join(dir, entry.name);
   }
 }
 
@@ -137,10 +137,14 @@ function plan(root, { rename = false, clearAll = false } = {}) {
   for (const file of notes(root)) {
     const text = fs.readFileSync(file, 'utf8');
     const fixed = migrateText(text, { clearAll });
-    const front = fixed === null ? splitFront(text.replace(/\r\n/g, '\n')) : null;
-    const byKey = front ? new Map(front.entries.filter(e => e.key).map(e => [e.key, e])) : null;
-    const reader = fixed !== null || (!!byKey && isReader(byKey, classesOf(byKey.get('cssclasses'))));
-    const target = rename && reader ? newName(path.basename(file)) : null;
+    const candidate = rename ? newName(path.basename(file)) : null;
+    let reader = fixed !== null;
+    if (!reader && candidate) {
+      const front = splitFront(text.replace(/\r\n/g, '\n'));
+      const byKey = front ? new Map(front.entries.filter(e => e.key).map(e => [e.key, e])) : null;
+      reader = !!byKey && isReader(byKey, classesOf(byKey.get('cssclasses')));
+    }
+    const target = reader ? candidate : null;
     const to = target ? path.join(path.dirname(file), freeName(path.dirname(file), target, taken)) : null;
     if (fixed !== null || to) changes.push({ file, text: fixed, to, original: text });
   }

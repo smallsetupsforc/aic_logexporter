@@ -53,26 +53,38 @@ function isImageTarget(value) {
     || /^https?:\/\//i.test(decoded) && /[?&](?:format|fm|ext|image_format)=(?:avif|gif|jpe?g|png|webp|svg)(?:[&#]|$)/i.test(decoded);
 }
 
+const MD_IMAGE_RE = /(!?)\[(?:\\.|[^\]\\])*\]\(\s*(<[^>\n]+>|(?:\\.|[^\s()\\]|\([^()\n]*\))*)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?\s*\)/g;
+const WIKI_IMAGE_RE = /!?\[\[([^\]\n]+)\]\]/g;
+const HTML_REF_IMAGE_RE = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*\s*\/?>|!\[(?:\\.|[^\]\\])*\]\[[^\]\n]*\]/gi;
+const BARE_URL_RE = /<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>\[\]"']+/gi;
+const FAST_IMAGE_HINT = /[[\<]|https?:\/\//i;
+
 function imageRanges(line) {
+  if (!line || !FAST_IMAGE_HINT.test(line)) return [];
   const ranges = [];
   const add = (start, end) => ranges.push([start, end]);
   // Markdown inline images, including remote URLs with no filename extension.
   // Also ordinary Markdown links whose destination is recognizably an image.
-  const md = /(!?)\[(?:\\.|[^\]\\])*\]\(\s*(<[^>\n]+>|(?:\\.|[^\s()\\]|\([^()\n]*\))*)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?\s*\)/g;
-  for (const m of line.matchAll(md)) {
-    if (m[1] || isImageTarget(m[2])) add(m.index, m.index + m[0].length);
-  }
-  // Obsidian attachment links/embeds; leave audio, PDFs and note embeds alone.
-  for (const m of line.matchAll(/!?\[\[([^\]\n]+)\]\]/g)) {
-    if (isImageTarget(m[1])) add(m.index, m.index + m[0].length);
+  if (line.includes('[')) {
+    for (const m of line.matchAll(MD_IMAGE_RE)) {
+      if (m[1] || isImageTarget(m[2])) add(m.index, m.index + m[0].length);
+    }
+    // Obsidian attachment links/embeds; leave audio, PDFs and note embeds alone.
+    for (const m of line.matchAll(WIKI_IMAGE_RE)) {
+      if (isImageTarget(m[1])) add(m.index, m.index + m[0].length);
+    }
   }
   // HTML image tags and Markdown reference-image syntax.
-  for (const m of line.matchAll(/<img\b(?:"[^"]*"|'[^']*'|[^'">])*\s*\/?>|!\[(?:\\.|[^\]\\])*\]\[[^\]\n]*\]/gi)) add(m.index, m.index + m[0].length);
+  if (line.includes('<') || line.includes('![')) {
+    for (const m of line.matchAll(HTML_REF_IMAGE_RE)) add(m.index, m.index + m[0].length);
+  }
   // Standalone image URLs and autolinks, preserving punctuation outside them.
-  for (const m of line.matchAll(/<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>\[\]"']+/gi)) {
-    let value = m[0];
-    if (!value.startsWith('<')) value = value.replace(/[),.;!?]+$/, '');
-    if (isImageTarget(value)) add(m.index, m.index + value.length);
+  if (line.includes('://')) {
+    for (const m of line.matchAll(BARE_URL_RE)) {
+      let value = m[0];
+      if (!value.startsWith('<')) value = value.replace(/[),.;!?]+$/, '');
+      if (isImageTarget(value)) add(m.index, m.index + value.length);
+    }
   }
   // Combine overlapping matches (e.g. an image URL inside a Markdown image).
   ranges.sort((a,b) => a[0]-b[0] || b[1]-a[1]);
@@ -162,12 +174,14 @@ function scanReading(container) {
 
 function clearReading(container) {
   for (const el of container.querySelectorAll(`.${LINK_CLASS}`)) el.classList.remove(LINK_CLASS);
+  const touched = new Set();
   for (const el of container.querySelectorAll(`.${TEXT_CLASS}`)) {
     const parent = el.parentNode;
     if (!parent) continue;
     parent.replaceChild(el.ownerDocument.createTextNode(el.textContent || ''), el);
-    parent.normalize();
+    touched.add(parent);
   }
+  for (const parent of touched) parent.normalize();
 }
 
 module.exports = class ImageVisibilityToggle extends Plugin {
