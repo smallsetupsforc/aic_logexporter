@@ -13,7 +13,7 @@ const history = source.slice(source.indexOf('  async function history('), source
 const run = source.slice(source.indexOf('  async function run('), source.indexOf('  function close()'));
 const scope = { URL };
 vm.createContext(scope, { codeGeneration: { strings: false, wasm: false } });
-vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, teapotSplit, teapotCommand, teapotNames, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName };', scope);
+vm.runInContext(helpers + anchor + history + run + '\nglobalThis.api = { detectTurns, hudMatcher, readHeader, cleanBody, readerMarkdown, readerHtml, serialize, summary, joinBrokenRows, selectExportRows, findStart, findEndBoundary, history, run, tr, pickLang, I18N, LANGS, sceneLine, parseFlight, plaitoonAction, plaitoonAssets, plaitoonBody, plaitoonRows, PLAITOON_PAGE, teapotBody, teapotRows, teapotSplit, teapotCommand, teapotNames, TEAPOT_PAGE, caveduckRows, CAVEDUCK_PAGE, rofanSetup, rofanRows, ROFAN_PAGE, widgetFields, widgetTable, teapotWidgets, fillTemplate, safeWidgetHtml, caveduckWidgets, SITE_COLORS, inlineHtmlParts, stripInlineHtml, htmlText, siteColors, shadeColor, saveName, customColorCss, htmlColorSet };', scope);
 const api = scope.api;
 // 화면 쪽에서 정하는 언어. 검사는 한국어로 본다.
 scope.lang = 'ko';
@@ -590,6 +590,21 @@ async function teapot() {
   assert.equal(api.saveName('등대 지기', 'md', when), '등대 지기_2026-12-04_09-05.md');
   assert.equal(api.saveName('a/b:c*d?. ', 'html', when), 'a_b_c_d__2026-12-04_09-05.html', '못 쓰는 글자는 _, 끝 점 · 빈칸은 뗌');
   assert.equal(api.saveName('가'.repeat(80), 'txt', when), '가'.repeat(65) + '_2026-12-04_09-05.txt');
+  // 사이트 약어: 책장에서 사이트별로 모이게 제목 앞에(1.12.11)
+  for (const [site, code] of [['crack', 'CR'], ['caveduck', 'CD'], ['teapot', 'TP'], ['rofan', 'RF'], ['plaitoon', 'PT']])
+    assert.equal(api.saveName('등대 지기', 'html', when, site), code + '_등대 지기_2026-12-04_09-05.html', site + ' 약어');
+  assert.equal(api.saveName('등대', 'md', when, 'toString'), '등대_2026-12-04_09-05.md', '모르는 사이트 · 프로토타입 이름은 약어 없음');
+  assert.equal(api.saveName('가'.repeat(80), 'txt', when, 'teapot'), 'TP_' + '가'.repeat(65) + '_2026-12-04_09-05.txt', '65자는 제목에만');
+  // 고른 HTML 색: 다섯 칸이 다 #rrggbb 일 때만, 사이트 색 뒤에 와서 이긴다. 바탕 밝기로 color-scheme 을 고른다.
+  const picked = { background: '#1A1B1B', narration: '#d1d5db', dialogue: '#fdc700', user: '#efa8ed', userNarration: '#a3a3a3' };
+  const painted = api.readerHtml([{ role: 'AI', body: '"안녕" *고개를 든다*' }, { role: '유저', body: '"응" *웃는다*' }], '방', null, '', 'ko', { site: 'caveduck', htmlColors: picked });
+  assert.match(painted, /--wih-background:#1a1b1b;--wih-narration:#d1d5db;--wih-dialogue:#fdc700;--wih-user:#efa8ed;--wih-userNarration:#a3a3a3/, '색은 소문자 변수로');
+  assert.match(painted, /:root\{color-scheme:dark;/, '어두운 바탕 = dark');
+  assert.ok(painted.lastIndexOf('.user .msg-content em{color:var(--wih-userNarration)}') > painted.lastIndexOf('prefers-color-scheme:dark'), '사이트 색보다 뒤 (이김)');
+  assert.match(api.readerHtml([{ role: 'AI', body: '글' }], '방', null, '', 'ko', { htmlColors: { ...picked, background: '#fbf9f5' } }), /:root\{color-scheme:light;/, '크랙(사이트 색 없음)에서도, 밝은 바탕 = light');
+  for (const bad of [null, {}, { ...picked, user: 'red' }, { ...picked, narration: '#fff' }, { ...picked, dialogue: '#ffffff;}body{display:none' }, [picked]])
+    assert.equal(api.customColorCss(bad), '', '반쪽 · 이름 색 · 짧은 헥스 · CSS 끼워 넣기는 버림: ' + JSON.stringify(bad));
+  assert.doesNotMatch(api.readerHtml([{ role: 'AI', body: '글' }], '방', null, '', 'ko', { site: 'teapot' }), /--wih-/, '고른 색이 없으면 지금처럼 사이트 색만');
   const NAME = /^(.+)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})(?: \(\d+\))?\.(md|html|txt)$/;
   assert.deepEqual([...NAME.exec('밤_바다_2026-12-04_09-05 (1).md')].slice(1), ['밤_바다', '2026-12-04', '09', '05', 'md'], '제목 속 _ · 브라우저 번호도 읽힘');
 

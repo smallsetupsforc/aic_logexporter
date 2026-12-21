@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.10
+// @version      1.12.11
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.10';
+  const EXPORTER = 'crack-turn-export 1.12.11';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -101,6 +101,15 @@
       'err.r.timeout': '로판AI 응답 시간이 초과됐어. 다시 시도해 줘.',
       'file.all': '전체', 'file.fromStart': '처음부터', 'file.from': '{label}부터', 'file.to': '{label}까지',
       'role.user': '유저', 'title.fallback': '크랙',
+      'colors.summary': 'HTML 색', 'colors.background': '바탕', 'colors.narration': '지문', 'colors.dialogue': '대사', 'colors.user': '유저대사', 'colors.userNarration': '유저지문',
+      'colors.tabs': '고를 색', 'colors.sv': '채도와 밝기 (방향키로 조절)', 'colors.hue': '색상', 'colors.hex': '헥스 코드', 'colors.compare': '위: 지금 색 · 아래: 확인했던 색',
+      'colors.favs': '즐겨찾는 색', 'colors.saveFav': '★ 지금 색 저장', 'colors.edit': '편집', 'colors.editDone': '편집 끝',
+      'colors.revert': '되돌리기', 'colors.import': '가져오기', 'colors.ok': '확인', 'colors.revert.title': '확인했던 색으로', 'colors.import.title': '이 사이트에 지정된 색을 전부 가져오기',
+      'colors.slotEmpty': '빈 칸 {n}: 누르면 지금 색 저장', 'colors.slot': '즐겨찾기 {n}: {hex}',
+      'colors.n.saved': '{hex} 를 {n}번 칸에 저장했어.', 'colors.n.replaced': '{n}번 칸을 {hex} 로 바꿨어.', 'colors.n.cleared': '{n}번 칸을 비웠어.',
+      'colors.n.dup': '이미 저장된 색이야.', 'colors.n.full': '칸이 다 찼어. 바꿀 칸을 눌러 줘.', 'colors.n.editHint': '칸을 누르면 지금 색으로 바뀌고, × 를 누르면 비워져.',
+      'colors.n.reverted': '확인했던 색으로 되돌렸어.', 'colors.n.importing': '사이트 색을 읽는 중…', 'colors.n.imported': '이 사이트에 지정된 색을 가져왔어.',
+      'colors.n.partial': '못 읽은 칸은 사이트 기본값을 넣었어.', 'colors.n.applied': 'HTML 로 저장할 때 이 색을 써.', 'colors.n.auto': '아직 확인 전이라 HTML 은 사이트 색 그대로 저장돼.', 'colors.n.storeFail': '이 브라우저에 색을 저장하지 못했어.',
       'html.lang': 'ko', 'html.layout': '읽기 방식', 'html.novel': '소설형', 'html.chat': '채팅형',
       'widget.item': '항목', 'widget.value': '내용', 'widget.turn': '턴', 'widget.when': '일시', 'widget.weather': '날씨', 'widget.place': '장소', 'widget.offline': '위젯은 저장한 때의 모습입니다. 인터넷이 연결돼 있으면 다시 그려져 버튼도 움직입니다.', 'widget.packed': '위젯을 그리는 코드가 이 파일 안에 있어 인터넷 없이도 다시 그려지고 버튼이 움직입니다.', 'widget.drawing': '위젯 그리는 중…',
       'sum.saved': '{n}개 메시지 저장', 'sum.lines': '대사 {n}줄 ({parts})', 'sum.switch': '글리프 전환 {n}회',
@@ -170,6 +179,15 @@
       'err.r.timeout': 'Rofan AI took too long to respond. Try again.',
       'file.all': 'all', 'file.fromStart': 'from-start', 'file.from': 'from-{label}', 'file.to': 'to-{label}',
       'role.user': 'User', 'title.fallback': 'Crack',
+      'colors.summary': 'HTML colors', 'colors.background': 'Page', 'colors.narration': 'Narr.', 'colors.dialogue': 'Speech', 'colors.user': 'You', 'colors.userNarration': 'Your narr.',
+      'colors.tabs': 'Color to edit', 'colors.sv': 'Saturation and brightness (arrow keys)', 'colors.hue': 'Hue', 'colors.hex': 'Hex code', 'colors.compare': 'Top: current · bottom: confirmed',
+      'colors.favs': 'Favorites', 'colors.saveFav': '★ Save current', 'colors.edit': 'Edit', 'colors.editDone': 'Done',
+      'colors.revert': 'Revert', 'colors.import': 'Import', 'colors.ok': 'OK', 'colors.revert.title': 'Back to the confirmed colors', 'colors.import.title': 'Import every color this site uses',
+      'colors.slotEmpty': 'Empty slot {n}: tap to save the current color', 'colors.slot': 'Favorite {n}: {hex}',
+      'colors.n.saved': 'Saved {hex} to slot {n}.', 'colors.n.replaced': 'Slot {n} is now {hex}.', 'colors.n.cleared': 'Cleared slot {n}.',
+      'colors.n.dup': 'That color is already saved.', 'colors.n.full': 'All slots are full. Tap one to replace it.', 'colors.n.editHint': 'Tap a slot to replace it, or × to clear it.',
+      'colors.n.reverted': 'Back to the confirmed colors.', 'colors.n.importing': 'Reading the site colors…', 'colors.n.imported': 'Imported this site\'s colors.',
+      'colors.n.partial': 'Colors that couldn\'t be read use the site defaults.', 'colors.n.applied': 'HTML saves will use these colors.', 'colors.n.auto': 'Not confirmed yet, so HTML keeps the site colors.', 'colors.n.storeFail': 'Couldn\'t save the colors in this browser.',
       'html.lang': 'en', 'html.layout': 'Layout', 'html.novel': 'Novel', 'html.chat': 'Chat',
       'widget.item': 'Item', 'widget.value': 'Value', 'widget.turn': 'Turn', 'widget.when': 'Date & time', 'widget.weather': 'Weather', 'widget.place': 'Place', 'widget.offline': 'Widgets show as they were when saved. When you are online they are redrawn and their buttons work.', 'widget.packed': 'The widget code is inside this file, so widgets are redrawn and their buttons work even offline.', 'widget.drawing': 'Drawing widgets…',
       'sum.saved': 'Saved {n} messages', 'sum.lines': 'Dialogue: {n} lines ({parts})', 'sum.switch': 'glyph switches: {n}',
@@ -239,6 +257,15 @@
       'err.r.timeout': 'ロファンAI の応答がタイムアウトしました。もう一度試してください。',
       'file.all': '全体', 'file.fromStart': '最初から', 'file.from': '{label}から', 'file.to': '{label}まで',
       'role.user': 'ユーザー', 'title.fallback': 'クラック',
+      'colors.summary': 'HTMLの色', 'colors.background': '背景', 'colors.narration': '地の文', 'colors.dialogue': '台詞', 'colors.user': '自分の台詞', 'colors.userNarration': '自分の地の文',
+      'colors.tabs': '選ぶ色', 'colors.sv': '彩度と明るさ (矢印キーで調整)', 'colors.hue': '色相', 'colors.hex': 'カラーコード', 'colors.compare': '上: 今の色 · 下: 確定した色',
+      'colors.favs': 'お気に入りの色', 'colors.saveFav': '★ 今の色を保存', 'colors.edit': '編集', 'colors.editDone': '編集終了',
+      'colors.revert': '元に戻す', 'colors.import': '読み込む', 'colors.ok': '確定', 'colors.revert.title': '確定した色に戻す', 'colors.import.title': 'このサイトで指定された色をすべて読み込む',
+      'colors.slotEmpty': '空き {n}: 押すと今の色を保存', 'colors.slot': 'お気に入り {n}: {hex}',
+      'colors.n.saved': '{hex} を {n} 番に保存したよ。', 'colors.n.replaced': '{n} 番を {hex} に変えたよ。', 'colors.n.cleared': '{n} 番を空にしたよ。',
+      'colors.n.dup': 'もう保存されている色だよ。', 'colors.n.full': 'いっぱいだよ。置き換える枠を押してね。', 'colors.n.editHint': '枠を押すと今の色に、× を押すと空になるよ。',
+      'colors.n.reverted': '確定した色に戻したよ。', 'colors.n.importing': 'サイトの色を読んでいるよ…', 'colors.n.imported': 'このサイトで指定された色を読み込んだよ。',
+      'colors.n.partial': '読めなかった色はサイトの既定値にしたよ。', 'colors.n.applied': 'HTML で保存するときこの色を使うよ。', 'colors.n.auto': 'まだ確定していないので、HTML はサイトの色のまま保存されるよ。', 'colors.n.storeFail': 'このブラウザに色を保存できなかったよ。',
       'html.lang': 'ja', 'html.layout': '表示', 'html.novel': '小説風', 'html.chat': 'チャット風',
       'widget.item': '項目', 'widget.value': '内容', 'widget.turn': 'ターン', 'widget.when': '日時', 'widget.weather': '天気', 'widget.place': '場所', 'widget.offline': 'ウィジェットは保存したときの姿です。オンラインのときは描き直され、ボタンも動きます。', 'widget.packed': 'ウィジェットを描くコードがこのファイルに入っているので、オフラインでも描き直され、ボタンも動きます。', 'widget.drawing': 'ウィジェットを描いています…',
       'sum.saved': '{n}件のメッセージを保存', 'sum.lines': '台詞 {n}行（{parts}）', 'sum.switch': 'グリフ切替 {n}回',
@@ -308,6 +335,15 @@
       'err.r.timeout': 'Rofan AI 响应超时。请重试。',
       'file.all': '全部', 'file.fromStart': '从开头', 'file.from': '从{label}', 'file.to': '到{label}',
       'role.user': '用户', 'title.fallback': 'Crack',
+      'colors.summary': 'HTML 颜色', 'colors.background': '背景', 'colors.narration': '旁白', 'colors.dialogue': '对白', 'colors.user': '我的对白', 'colors.userNarration': '我的旁白',
+      'colors.tabs': '要选的颜色', 'colors.sv': '饱和度和亮度 (方向键调整)', 'colors.hue': '色相', 'colors.hex': '十六进制色码', 'colors.compare': '上: 当前颜色 · 下: 已确认的颜色',
+      'colors.favs': '常用颜色', 'colors.saveFav': '★ 保存当前颜色', 'colors.edit': '编辑', 'colors.editDone': '完成',
+      'colors.revert': '还原', 'colors.import': '导入', 'colors.ok': '确认', 'colors.revert.title': '回到已确认的颜色', 'colors.import.title': '导入本网站设定的全部颜色',
+      'colors.slotEmpty': '空位 {n}: 点一下保存当前颜色', 'colors.slot': '常用 {n}: {hex}',
+      'colors.n.saved': '已把 {hex} 存到第 {n} 格。', 'colors.n.replaced': '第 {n} 格已换成 {hex}。', 'colors.n.cleared': '已清空第 {n} 格。',
+      'colors.n.dup': '这个颜色已经存过了。', 'colors.n.full': '格子满了。点一格来替换。', 'colors.n.editHint': '点格子换成当前颜色，点 × 清空。',
+      'colors.n.reverted': '已回到确认过的颜色。', 'colors.n.importing': '正在读取网站颜色…', 'colors.n.imported': '已导入本网站设定的颜色。',
+      'colors.n.partial': '读不到的颜色用了网站默认值。', 'colors.n.applied': '保存 HTML 时会用这些颜色。', 'colors.n.auto': '还没确认，HTML 会沿用网站颜色。', 'colors.n.storeFail': '没能在这个浏览器里保存颜色。',
       'html.lang': 'zh-CN', 'html.layout': '阅读方式', 'html.novel': '小说式', 'html.chat': '聊天式',
       'widget.item': '项目', 'widget.value': '内容', 'widget.turn': '回合', 'widget.when': '日期时间', 'widget.weather': '天气', 'widget.place': '地点', 'widget.offline': '小组件显示为保存时的样子。联网时会重新绘制，按钮也能使用。', 'widget.packed': '绘制小组件的代码已在此文件中，离线也会重新绘制，按钮也能使用。', 'widget.drawing': '正在绘制小组件…',
       'sum.saved': '已保存 {n} 条消息', 'sum.lines': '对白 {n} 行（{parts}）', 'sum.switch': '符号切换 {n} 次',
@@ -975,6 +1011,34 @@
     @media(prefers-color-scheme:dark){${palette(c)}}
     .widget-inline{margin-block:.65em;font-family:system-ui,sans-serif;line-height:1.5}`;
   }
+  // 사람이 고른 HTML 색(바탕 · 지문 · 대사 · 유저 대사 · 유저 지문). 다섯 칸이 다 #rrggbb 일 때만 쓴다.
+  // 어두운 · 밝은 화면 모두 이 색 하나로 그리고, 테두리 · 흐린 글씨 · 말풍선 바탕은 고른 색을 섞어 만든다.
+  // 값은 :root 의 --wih-* 변수로 두어 리더가 변수만 바꿔 다시 칠할 수 있게 한다.
+  const HTML_COLOR_KEYS = ['background', 'narration', 'dialogue', 'user', 'userNarration'];
+  function htmlColorSet(value) {
+    if (!value || typeof value !== 'object') return null;
+    const out = {};
+    for (const key of HTML_COLOR_KEYS) {
+      if (typeof value[key] !== 'string' || !/^#[0-9a-f]{6}$/i.test(value[key])) return null;
+      out[key] = value[key].toLowerCase();
+    }
+    return out;
+  }
+  function colorLuminance(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function customColorCss(value) {
+    const c = htmlColorSet(value);
+    if (!c) return '';
+    const mix = (key, amount) => `color-mix(in srgb,var(--wih-${key}) ${amount}%,var(--wih-background))`;
+    return `
+    :root{color-scheme:${colorLuminance(c.background) < 0.18 ? 'dark' : 'light'};${HTML_COLOR_KEYS.map(key => '--wih-' + key + ':' + c[key]).join(';')};
+      --paper:var(--wih-background);--ink:var(--wih-dialogue);--muted:${mix('dialogue', 62)};--border:${mix('dialogue', 22)};
+      --user:${mix('user', 12)};--other:${mix('dialogue', 7)};--link:var(--wih-narration)}
+    .assistant .msg-content{color:var(--wih-dialogue)}.assistant .msg-content em{color:var(--wih-narration)}
+    .user .msg-content{color:var(--wih-user)}.user .msg-content em{color:var(--wih-userNarration)}`;
+  }
   const WIDGET_CSS = `
     .widgets{display:grid;gap:.6rem;margin-block:.9rem .2rem}
     .widget{max-inline-size:100%;overflow-x:auto;font-family:system-ui,sans-serif;line-height:1.4}
@@ -1081,7 +1145,7 @@
     body:has(#view-chat:checked) .user .msg-bubble{border-end-end-radius:.3rem}
     body:has(#view-chat:checked) .assistant .msg-content{font:inherit}
     @media(max-width:30em){body:has(#view-chat:checked) .msg-wrapper .msg-bubble{max-inline-size:94%}}
-    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site, opts.colors)}${usesWidgets ? WIDGET_CSS : ''}
+    @media print{fieldset{display:none}.msg-bubble,.code{break-inside:avoid}body{max-inline-size:none}}${siteColorCss(opts.site, opts.colors)}${customColorCss(opts.htmlColors)}${usesWidgets ? WIDGET_CSS : ''}
   </style>
 </head>
 <body>
@@ -1189,11 +1253,14 @@ ${transcript}
     return readerText(rows, matchHUD, repair, characterName, lang);
   }
 
-  // 저장 파일 이름: 제목_YYYY-MM-DD_HH-mm.확장자 (내 컴퓨터 시각, 분까지).
+  // 저장 파일 이름: [사이트 약어_]제목_YYYY-MM-DD_HH-mm.확장자 (내 컴퓨터 시각, 분까지).
+  //   약어는 책장에서 방 제목을 사이트별로 모아 보이게 붙인다(CR 크랙 · CD 케이브덕 · TP 티팟 · RF 로판AI · PT 플레이툰).
   //   제목에서 파일 이름에 못 쓰는 글자는 _ 로, 65자까지, 끝의 점 · 빈칸은 뗀다(윈도우).
   //   같은 분에 또 저장하면 브라우저가 " (1)" 을 붙인다 — 리더는 /^(.+)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})(?: \(\d+\))?\.(md|html|txt)$/ 로 읽는다.
-  function saveName(title, format, when = new Date()) {
-    const name = String(title).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65).replace(/[. ]+$/, '') || '_';
+  const SITE_PREFIX = { crack: 'CR', caveduck: 'CD', teapot: 'TP', rofan: 'RF', plaitoon: 'PT' };
+  function saveName(title, format, when = new Date(), site = '') {
+    const prefix = Object.hasOwn(SITE_PREFIX, site) ? SITE_PREFIX[site] + '_' : '';
+    const name = prefix + (String(title).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 65).replace(/[. ]+$/, '') || '_');
     const two = n => String(n).padStart(2, '0');
     const stamp = when.getFullYear() + '-' + two(when.getMonth() + 1) + '-' + two(when.getDate()) + '_' + two(when.getHours()) + '-' + two(when.getMinutes());
     return name + '_' + stamp + '.' + format;
@@ -2136,6 +2203,7 @@ ${transcript}
   const TEAPOT = /(?:^|\.)teapotchat\.com$/.test(location.hostname);
   const CAVEDUCK = /(?:^|\.)caveduck\.io$/.test(location.hostname);
   const ROFAN = /(?:^|\.)rofan\.ai$/.test(location.hostname);
+  const SITE_KEY = PLAITOON ? 'plaitoon' : TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : 'crack';
   const HEADER_SITE = PLAITOON || TEAPOT || CAVEDUCK || ROFAN;   // 크랙 밖 사이트(저장 버튼은 입력창 버튼 줄)
   const TURN_BUBBLE = TEAPOT || CAVEDUCK || ROFAN;              // 말풍선 하나 = 턴 하나(유저 + AI)
   const group = PLAITOON ? 'div[id^="message-"]' : TEAPOT ? '[data-message-id]'
@@ -2180,6 +2248,7 @@ ${transcript}
   const t = (key, vars) => tr(lang, key, vars);
 
   const ICON_DOC = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z M8.5 9h7 M8.5 12.5h7 M8.5 16h4"/></svg>';
+  const ICON_CHECK = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ICON_X = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   ui.innerHTML = `<style>
@@ -2255,7 +2324,40 @@ ${transcript}
     #status{display:block;margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--le-bg2);font-size:12px;line-height:1.55;
       color:var(--le-muted);white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     #status:empty{display:none}
-    @media (pointer:coarse){.field input,input[type=search]{font-size:16px}button,.field{min-height:40px;height:auto}}
+    #colors summary .dots{margin-left:auto;display:flex;gap:3px}
+    #colors summary .dots i{width:12px;height:12px;border-radius:4px;border:1px solid rgba(0,0,0,.2)}
+    .picker{display:grid;gap:10px;padding:2px 0 8px}
+    .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:3px;border-radius:12px;background:var(--le-bg2)}
+    .tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:4px 1px;border:0;border-radius:9px;
+      background:transparent;font-size:11px;font-weight:600;line-height:1.15;color:var(--le-muted);text-align:center;overflow-wrap:anywhere}
+    .tabs button i{width:18px;height:18px;border-radius:6px;border:1px solid rgba(0,0,0,.2);flex:none}
+    .tabs button[aria-selected=true]{background:var(--le-chip);color:var(--le-text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+    .tabs button:hover:not(:disabled){background:var(--le-chip)}
+    .sv{position:relative;height:150px;border-radius:12px;touch-action:none;cursor:crosshair;
+      background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--hue,red)}
+    .hue{position:relative;height:22px;border-radius:11px;touch-action:none;cursor:pointer;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+    .knob{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;
+      box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.35);pointer-events:none}
+    .hue .knob{top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
+    .hexrow{display:flex;gap:8px}
+    .compare{flex:none;display:grid;grid-template-rows:1fr 1fr;width:40px;border-radius:10px;overflow:hidden;border:1px solid var(--le-line)}
+    .hexrow .field{flex:1;height:40px}.hexrow .field.bad{border-color:#e5484d}
+    .hexrow .field span{font:600 14px ui-monospace,Consolas,monospace}
+    .hexrow .field input{font:600 15px ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.04em}
+    .favhead{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;font-weight:700;color:var(--le-muted)}
+    .favhead button{min-height:28px;padding:0 8px;border-color:transparent;font-size:12px;color:var(--le-muted)}
+    .favhead button[aria-pressed=true]{background:var(--le-accent-soft);border-color:var(--le-accent);color:var(--le-accent)}
+    .favs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+    .fav{position:relative;aspect-ratio:1;min-height:38px;padding:0;border-radius:11px;border:1px solid rgba(0,0,0,.14)}
+    .fav.empty{border:1.5px dashed var(--le-line);background:transparent;color:var(--le-muted);font-size:18px;font-weight:400}
+    .fav.pick{box-shadow:0 0 0 2px var(--le-bg),0 0 0 4px var(--le-accent)}
+    .fav .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--le-text);color:var(--le-bg);display:none;place-items:center;font-size:13px;line-height:1}
+    .favs.editing .fav:not(.empty) .x{display:grid}
+    .favs.editing .fav:not(.empty){outline:2px dashed var(--le-accent);outline-offset:2px}
+    #color-note{margin:-4px 0 0;min-height:1.4em;font-size:11.5px;color:var(--le-muted)}
+    .acts{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:6px}
+    .acts button{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:12.5px}
+    @media (pointer:coarse){.field input,input[type=search]{font-size:16px}button,.field{min-height:40px;height:auto}.favhead button{min-height:32px}}
   </style>
   <section hidden data-i18n-aria="panel.aria">
     <header><b>${ICON_DOC}<span data-i18n="panel.title"></span></b>
@@ -2279,6 +2381,21 @@ ${transcript}
       <label class="field grow" data-i18n-title="hud.hint"><span data-i18n="hud.label"></span><input id="hud" type="text" data-i18n-ph="hud.ph" data-i18n-aria="hud.aria"></label>
       <label class="field turn"><span data-i18n="turn.label"></span><input id="number" type="text" inputmode="numeric" placeholder="82" data-i18n-aria="turn.aria"></label>
       <button id="byTurn" type="button" data-i18n="save" data-i18n-aria="turn.save.aria"></button></div></div>
+    <details id="colors" hidden><summary><span data-i18n="colors.summary"></span><span class="dots" id="color-dots" aria-hidden="true"></span></summary>
+      <div class="picker">
+        <div class="tabs" id="color-tabs" role="tablist" data-i18n-aria="colors.tabs">${HTML_COLOR_KEYS.map(key =>
+          '<button type="button" role="tab" data-key="' + key + '"><i></i><span data-i18n="colors.' + key + '"></span></button>').join('')}</div>
+        <div class="sv" id="color-sv" tabindex="0" role="slider" data-i18n-aria="colors.sv"><div class="knob"></div></div>
+        <div class="hue" id="color-hue" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="360" data-i18n-aria="colors.hue"><div class="knob"></div></div>
+        <div class="hexrow"><div class="compare" data-i18n-title="colors.compare"><span id="color-now"></span><span id="color-was"></span></div>
+          <label class="field" id="color-hex-field"><span>#</span><input id="color-hex" type="text" inputmode="text" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-aria="colors.hex"></label></div>
+        <div class="favhead"><span data-i18n="colors.favs"></span><span><button type="button" id="fav-save" data-i18n="colors.saveFav"></button><button type="button" id="fav-edit" aria-pressed="false"></button></span></div>
+        <div class="favs" id="favs"></div>
+        <p id="color-note" aria-live="polite"></p>
+        <div class="acts"><button type="button" id="color-revert" data-i18n="colors.revert" data-i18n-title="colors.revert.title"></button>
+          <button type="button" id="color-import" data-i18n="colors.import" data-i18n-title="colors.import.title"></button>
+          <button type="button" id="color-ok" class="primary">${ICON_CHECK}<span data-i18n="colors.ok"></span></button></div>
+      </div></details>
     <details id="search"><summary data-i18n="search.summary"></summary><input id="query" type="search" data-i18n-ph="search.ph" data-i18n-aria="search.aria"><select id="choices" size="5" data-i18n-aria="choices.aria"></select></details>
     <details id="cleaner" class="switches"><summary data-i18n="clean.summary"></summary>
     ${Object.entries(cleanerLabels).map(([key, label]) =>
@@ -2312,8 +2429,268 @@ ${transcript}
     input.addEventListener('change', () => {
       const html = chosenFormat() === 'html';
       $('#html-options').hidden = chosenFormat() === 'md';
+      $('#colors').hidden = !html;
       if (cleaner.images === undefined) $('#clean-images').checked = !html;
     });
+  });
+
+  // ── HTML 색 고르개 ──
+  // 확인한 색은 사이트마다 따로 둔다(chirona.turnExport.htmlColors = { 사이트: {background, narration, dialogue, user, userNarration} }).
+  // 확인 전이면 저장본은 지금처럼 사이트 색을 그대로 쓴다. 즐겨찾기 5칸은 사이트와 상관없이 하나.
+  const htmlColorsKey = 'chirona.turnExport.htmlColors';
+  const favColorsKey = 'chirona.turnExport.favColors';
+  const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
+  function savedHtmlColors() {
+    const all = readJson(htmlColorsKey);
+    return all && typeof all === 'object' ? htmlColorSet(all[SITE_KEY]) : null;
+  }
+  const hex6 = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
+  function parseHex(text) {
+    let v = String(text).trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(v)) v = v.replace(/./g, c => c + c);
+    return /^[0-9a-f]{6}$/i.test(v) ? [0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16)) : null;
+  }
+  const rgbHex = rgb => '#' + rgb.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+  // #rrggbbaa 는 바탕 위에 섞어 불투명으로(저장본 색은 불투명 다섯 칸이다)
+  function flatColor(value, background) {
+    const hex = typeof value === 'string' ? hexColor(value.trim()) : '';
+    if (!hex) return '';
+    if (hex.length === 7) return hex;
+    const a = parseInt(hex.slice(7), 16) / 255, fg = parseHex(hex.slice(0, 7)), bg = parseHex(background) || [0, 0, 0];
+    return rgbHex(fg.map((v, i) => v * a + bg[i] * (1 - a)));
+  }
+  function hsvRgb(h, s, v) {
+    const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5), f(3), f(1)].map(x => x * 255);
+  }
+  function rgbHsv([r, g, b]) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+  }
+  // 화면 바탕: 메시지 글에서 위로 올라가며 처음 불투명한 바탕(티팟은 말풍선 바탕이 된다)
+  const MESSAGE_PROBE = { teapot: '[data-capture-speaker]', caveduck: 'div[id^="chat-message-"]', rofan: 'div[data-turn="true"]',
+    plaitoon: '.markdown-container', crack: '.wrtn-markdown' };
+  function pageBackground() {
+    for (let node = document.querySelector(MESSAGE_PROBE[SITE_KEY]) || document.body; node; node = node.parentElement) {
+      const hex = hexColor(getComputedStyle(node).backgroundColor);
+      if (hex && (hex.length === 7 || parseInt(hex.slice(7), 16) > 200)) return hex.slice(0, 7);
+    }
+    return '';
+  }
+  // 사이트에 지정된 글씨 색. 사이트 설정 → 화면에 칠해진 색 → 발췌기 기본값 순으로 채운다.
+  async function siteSetColors() {
+    const dark = ui.host?.dataset.theme === 'dark';
+    const read = {};
+    const put = (key, value) => { if (!read[key] && typeof value === 'string' && value.trim()) read[key] = value.trim(); };
+    try {
+      if (TEAPOT && room) {   // 방마다 다르다: 방 설정(states)의 색 칸
+        const states = (await teapotGet(encodeURIComponent(room) + '/states'))?.states;
+        const seen = new Set();
+        const find = (value, depth) => {
+          if (!value || typeof value !== 'object' || depth > 6 || seen.has(value)) return null;
+          seen.add(value);
+          if ('italic_color' in value || 'dialog_color' in value) return value;
+          for (const child of Object.values(value)) { const hit = find(child, depth + 1); if (hit) return hit; }
+          return null;
+        };
+        const set = find(states, 0);
+        if (set) {
+          put('dialogue', set.dialog_color || set.color); put('narration', set.italic_color);
+          put('user', set.input_dialog_color || set.input_color); put('userNarration', set.input_italic_color);
+          put('background', set.bubble_style?.background || set.background_color);
+        }
+      } else if (CAVEDUCK) {   // 브라우저 전체: localStorage chat-setting(빈 칸은 사이트 CSS 변수)
+        const c = readJson('chat-setting')?.state?.textColor || {};
+        put('dialogue', c.characterDialogueMessage); put('narration', c.characterDescriptionMessage);
+        put('user', c.userDialogueMessage); put('userNarration', c.userDescriptionMessage);
+      } else if (PLAITOON) {   // 브라우저 전체: localStorage chatStyleSettings(밝은 화면은 …Light)
+        const c = readJson('chatStyleSettings') || {}, L = dark ? '' : 'Light';
+        const root = getComputedStyle(document.documentElement);
+        put('dialogue', c['characterMessageColor' + L] || root.getPropertyValue('--character-message'));
+        put('narration', c['characterSituationColor' + L] || root.getPropertyValue('--character-situation'));
+        put('user', c['userMessageColor' + L] || root.getPropertyValue('--user-message'));
+        put('userNarration', c['userSituationColor' + L] || root.getPropertyValue('--user-situation'));
+      } else if (!ROFAN) {   // 크랙: 사용자 설정 없이 테마 색. 캐릭터 글(부모 w-full) · 유저 글(부모 w-auto)의 p · em
+        const boxes = [...document.querySelectorAll('.wrtn-markdown')];
+        const mine = boxes.filter(box => box.parentElement?.classList.contains('w-auto')), theirs = boxes.filter(box => !mine.includes(box));
+        put('dialogue', commonColor(within(theirs, 'p'))); put('narration', commonColor(within(theirs, 'em')));
+        put('user', commonColor(within(mine, 'p'))); put('userNarration', commonColor(within(mine, 'em')));
+      }
+    } catch {}
+    if (TURN_BUBBLE) for (const [key, value] of Object.entries(pageColors())) put(key, value);   // 로판은 여기서(말풍선의 인라인 색)
+    put('background', pageBackground());
+    const base = SITE_COLORS[SITE_KEY], fallback = base ? (dark ? base : base.light) : null;
+    const background = hex6(flatColor(read.background || '', '#000000')) || (dark ? '#1e1d26' : '#fbf9f5');
+    const ink = getComputedStyle(document.body).color;
+    const out = { background }, missing = [];
+    for (const key of HTML_COLOR_KEYS.slice(1)) {
+      out[key] = flatColor(read[key] || '', background);
+      if (!out[key]) { missing.push(key); out[key] = flatColor(fallback?.[key] || (key === 'narration' || key === 'userNarration' ? '' : ink) || ink, background) || (dark ? '#ecebf4' : '#292728'); }
+    }
+    return { colors: out, partial: missing.length > 0 };
+  }
+
+  const picker = { key: 'narration', colors: null, committed: null, hsv: [0, 0, 0], editing: false, importing: 0 };
+  let favs = readJson(favColorsKey);
+  favs = (Array.isArray(favs) && favs.length === 5 ? favs : Array(5).fill(null)).map(v => hex6(v) || null);
+  const colorNote = text => { $('#color-note').textContent = text; };
+  function paintTabs() {
+    for (const tab of $('#color-tabs').children) {
+      tab.setAttribute('aria-selected', tab.dataset.key === picker.key);
+      tab.firstElementChild.style.background = picker.colors[tab.dataset.key];
+    }
+    $('#color-dots').innerHTML = HTML_COLOR_KEYS.map(key => '<i style="background:' + picker.colors[key] + '"></i>').join('');
+  }
+  function paintFavs() {
+    const now = picker.colors[picker.key];
+    $('#favs').classList.toggle('editing', picker.editing);
+    $('#favs').innerHTML = favs.map((hex, i) => hex
+      ? '<button type="button" class="fav' + (hex === now ? ' pick' : '') + '" data-i="' + i + '" style="background:' + hex + '" aria-label="' + escape(t('colors.slot', { n: i + 1, hex })) + '"><span class="x" data-x="' + i + '" aria-hidden="true">×</span></button>'
+      : '<button type="button" class="fav empty" data-i="' + i + '" aria-label="' + escape(t('colors.slotEmpty', { n: i + 1 })) + '">+</button>').join('');
+    $('#fav-edit').setAttribute('aria-pressed', picker.editing);
+    $('#fav-edit').textContent = t(picker.editing ? 'colors.editDone' : 'colors.edit');
+  }
+  // 고르개 상태(hsv) → 화면 · 지금 칸 색
+  function paintPicker(fromHex) {
+    const [h, sat, v] = picker.hsv, hex = rgbHex(hsvRgb(h, sat, v));
+    picker.colors[picker.key] = hex;
+    const sv = $('#color-sv'), hue = $('#color-hue');
+    sv.style.setProperty('--hue', 'hsl(' + h + ' 100% 50%)');
+    Object.assign(sv.firstElementChild.style, { left: sat * 100 + '%', top: (1 - v) * 100 + '%', background: hex });
+    Object.assign(hue.firstElementChild.style, { left: h / 360 * 100 + '%', background: 'hsl(' + h + ' 100% 50%)' });
+    sv.setAttribute('aria-valuetext', Math.round(sat * 100) + '% · ' + Math.round(v * 100) + '%');
+    hue.setAttribute('aria-valuenow', Math.round(h));
+    $('#color-now').style.background = hex;
+    if (!fromHex) { $('#color-hex').value = hex.slice(1).toUpperCase(); $('#color-hex-field').classList.remove('bad'); }
+    paintTabs();
+    for (const fav of $('#favs').children) fav.classList.toggle('pick', favs[fav.dataset.i] === hex);
+  }
+  function setPickerHex(hex, fromHex) {
+    const rgb = parseHex(hex);
+    if (!rgb) return false;
+    const [h, sat, v] = rgbHsv(rgb);
+    picker.hsv = [sat && v ? h : picker.hsv[0], sat, v];   // 회색은 색상이 없으니 막대 자리를 그대로 둔다
+    paintPicker(fromHex);
+    return true;
+  }
+  function selectColor(key) {
+    picker.key = key;
+    $('#color-was').style.background = picker.committed?.[key] || picker.colors[key];
+    paintFavs();
+    setPickerHex(picker.colors[key]);
+  }
+  async function importColors(note = true) {
+    const ticket = ++picker.importing;
+    if (note) colorNote(t('colors.n.importing'));
+    const { colors, partial } = await siteSetColors();
+    if (ticket !== picker.importing) return;   // 그사이 또 눌렀으면 뒤의 것만
+    picker.colors = colors;
+    selectColor(picker.key);
+    if (note) colorNote(t('colors.n.imported') + (partial ? ' ' + t('colors.n.partial') : ''));
+  }
+  let pickerReady = false;
+  async function openPicker() {
+    if (pickerReady) return;
+    pickerReady = true;
+    picker.committed = savedHtmlColors();
+    if (picker.committed) { picker.colors = { ...picker.committed }; selectColor(picker.key); colorNote(''); }
+    else { picker.colors = Object.fromEntries(HTML_COLOR_KEYS.map(key => [key, '#888888'])); paintTabs(); await importColors(false); colorNote(t('colors.n.auto')); }
+  }
+  $('#colors').addEventListener('toggle', () => { if ($('#colors').open) openPicker(); });
+  function dragOn(el, move) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !picker.colors) return;
+      el.setPointerCapture(e.pointerId);
+      el.focus({ preventScroll: true });
+      const at = ev => { const box = el.getBoundingClientRect(); move(Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width)), Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height))); };
+      at(e);
+      const stop = () => { el.removeEventListener('pointermove', at); el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop); };
+      el.addEventListener('pointermove', at); el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+    });
+  }
+  dragOn($('#color-sv'), (x, y) => { picker.hsv[1] = x; picker.hsv[2] = 1 - y; paintPicker(); });
+  dragOn($('#color-hue'), x => { picker.hsv[0] = Math.min(x * 360, 359.9); paintPicker(); });
+  $('#color-sv').addEventListener('keydown', e => {
+    const step = e.shiftKey ? 0.1 : 0.02, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+    if (!d || !picker.colors) return;
+    e.preventDefault();
+    picker.hsv[1] = Math.min(1, Math.max(0, picker.hsv[1] + d[0])); picker.hsv[2] = Math.min(1, Math.max(0, picker.hsv[2] + d[1])); paintPicker();
+  });
+  $('#color-hue').addEventListener('keydown', e => {
+    const step = e.shiftKey ? 15 : 3, d = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step }[e.key];
+    if (!d || !picker.colors) return;
+    e.preventDefault();
+    picker.hsv[0] = (picker.hsv[0] + d + 360) % 360; paintPicker();
+  });
+  $('#color-hex').addEventListener('input', e => {
+    const text = e.target.value.replace(/[^0-9a-f#]/gi, '');
+    if (text !== e.target.value) e.target.value = text;
+    const ok = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(text);
+    $('#color-hex-field').classList.toggle('bad', !ok && text.replace('#', '').length >= 6);
+    if (ok && picker.colors) setPickerHex(text, true);
+  });
+  $('#color-hex').addEventListener('blur', () => { if (picker.colors) paintPicker(); });   // 덜 친 값은 지금 색으로
+  $('#color-hex').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  $('#color-hex').addEventListener('paste', e => {
+    const text = (e.clipboardData?.getData('text') || '').trim();
+    if (parseHex(text) && picker.colors) { e.preventDefault(); setPickerHex(text); }
+  });
+  $('#color-tabs').addEventListener('click', e => {
+    const tab = e.target.closest('[data-key]');
+    if (tab && picker.colors) { picker.editing = false; colorNote(''); selectColor(tab.dataset.key); }
+  });
+  $('#favs').addEventListener('click', e => {
+    if (!picker.colors) return;
+    const x = e.target.closest('[data-x]'), now = picker.colors[picker.key];
+    if (x && picker.editing) {
+      favs[x.dataset.x] = null;
+      writeJson(favColorsKey, favs); paintFavs(); colorNote(t('colors.n.cleared', { n: +x.dataset.x + 1 }));
+      return;
+    }
+    const slot = e.target.closest('.fav');
+    if (!slot) return;
+    const i = +slot.dataset.i;
+    if (!favs[i] || picker.editing) {
+      const was = favs[i];
+      favs[i] = now;
+      writeJson(favColorsKey, favs); paintFavs();
+      colorNote(t(was ? 'colors.n.replaced' : 'colors.n.saved', { n: i + 1, hex: now.toUpperCase() }));
+      return;
+    }
+    setPickerHex(favs[i]); colorNote('');
+  });
+  $('#fav-save').addEventListener('click', () => {
+    if (!picker.colors) return;
+    const now = picker.colors[picker.key];
+    if (favs.includes(now)) { colorNote(t('colors.n.dup')); return; }
+    const i = favs.indexOf(null);
+    if (i < 0) { picker.editing = true; paintFavs(); colorNote(t('colors.n.full')); return; }
+    favs[i] = now;
+    writeJson(favColorsKey, favs); paintFavs(); colorNote(t('colors.n.saved', { n: i + 1, hex: now.toUpperCase() }));
+  });
+  $('#fav-edit').addEventListener('click', () => {
+    picker.editing = !picker.editing;
+    if (picker.colors) paintFavs();
+    colorNote(picker.editing ? t('colors.n.editHint') : '');
+  });
+  $('#color-revert').addEventListener('click', async () => {
+    if (!picker.colors) return;
+    if (picker.committed) { picker.colors = { ...picker.committed }; selectColor(picker.key); colorNote(t('colors.n.reverted')); }
+    else { await importColors(false); colorNote(t('colors.n.auto')); }
+  });
+  $('#color-import').addEventListener('click', () => { if (picker.colors) importColors(); });
+  $('#color-ok').addEventListener('click', () => {
+    if (!picker.colors) return;
+    const all = readJson(htmlColorsKey);
+    const next = { ...(all && typeof all === 'object' && !Array.isArray(all) ? all : {}), [SITE_KEY]: { ...picker.colors } };
+    if (!writeJson(htmlColorsKey, next)) { colorNote(t('colors.n.storeFail')); return; }
+    picker.committed = { ...picker.colors };
+    $('#color-was').style.background = picker.committed[picker.key];
+    colorNote(t('colors.n.applied'));
   });
 
   // 크랙 화면의 밝기를 따른다. 테일윈드 dark 클래스 → 배경색 밝기 → 시스템 설정 순.
@@ -3099,7 +3476,8 @@ ${offline ? '' : JSX_REACT}
     const components = TEAPOT && teapotCache?.room === room ? teapotCache.components : [];
     const opts = { site: TEAPOT ? 'teapot' : CAVEDUCK ? 'caveduck' : ROFAN ? 'rofan' : '', colors: TURN_BUBBLE ? pageColors() : null, widgets: !widgetsOff(), diagnostics: diagnosticsOn(),
       avatars: TEAPOT && teapotCache?.room === room ? teapotCache.speakers : null,
-      jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null };
+      jsx: components?.length ? { components, frame: jsxFrame, script: JSX_PAGE_SCRIPT, scripts: JSX_PAGE_LIBS } : null,
+      htmlColors: format === 'html' ? savedHtmlColors() : null };
     if ((format === 'html' || format === 'md') && opts.jsx && opts.widgets) {
       const widgets = rows.flatMap(row => row.role === '유저' || !Array.isArray(row.widgets) ? [] : row.widgets.filter(w => w?.kind === 'jsx'));
       if (widgets.length) { message(t('widget.drawing')); opts.jsx.rendered = await teapotPrerender(components, widgets, 30000, format === 'html'); }
@@ -3107,7 +3485,7 @@ ${offline ? '' : JSX_REACT}
     const url = URL.createObjectURL(new Blob([serialize(rows, format, title, matchHUD, stats, repair, characterName, lang, opts)], {type: mime + ';charset=utf-8'}));
     const a = document.createElement('a');
     a.href = url;
-    a.download = saveName(title, format);
+    a.download = saveName(title, format, new Date(), SITE_KEY);
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return stats;
