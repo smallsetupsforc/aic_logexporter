@@ -4,7 +4,7 @@
 // @name:ja      クラック · ターン指定ログ保存
 // @name:zh-CN  Crack · 按回合保存记录
 // @namespace    chirona.crack.turn-export
-// @version      1.12.9
+// @version      1.12.10
 // @updateURL    https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/smallsetupsforc/aic_logexporter/main/logexporter.user.js
 // @description  크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI 방 전체, 체크한 말풍선 또는 HUD 턴부터 선택한 종료점까지 HTML, Markdown, TXT로 저장
@@ -31,7 +31,7 @@
 
   // @@TEXT_BEGIN
   // 글 처리. 화면·네트워크에 손대지 않는다. 하네스가 이 사이만 잘라 검사한다.
-  const EXPORTER = 'crack-turn-export 1.12.9';
+  const EXPORTER = 'crack-turn-export 1.12.10';
   const REPAIR_DEFAULTS = { join: true, images: true, fences: true, inline: true };
 
   // 화면·파일에 나오는 문장. 언어마다 같은 키, 같은 {빈칸}. 없는 키는 한국어로 나온다.
@@ -2068,7 +2068,7 @@ ${transcript}
   // MD · TXT: 덩어리를 빼고 앞뒤 단락만 남긴다(위젯 전체 모습은 HTML 에서만).
   function stripInlineHtml(body) {
     if (!hasInlineHtml(body)) return body;
-    return inlineHtmlParts(body).filter(part => part.text !== undefined).map(part => part.text.replace(/^\n+|\n+$/g, ''))
+    return inlineHtmlParts(body).map(part => part.text !== undefined ? part.text.replace(/^\n+|\n+$/g, '') : htmlMarkdownImageList(part.html).join('\n\n'))
       .filter(Boolean).join('\n\n');
   }
   // MD: HTML 덩어리를 글로. 블록 태그 · <br> 은 줄 나눔, 칸(td · th)은 ' · ', 태그는 지우고 글자 참조는 푼다.
@@ -2078,6 +2078,7 @@ ${transcript}
     const text = String(html ?? '')
       .replace(/<(style|script|template)\b[\s\S]*?<\/\1\s*>/gi, '')
       .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/!\[[^\]\r\n]*\]\([^)\r\n]*\)/g, ' ')   // 그림 ![](주소) 는 글이 아니다(MD 는 stripInlineHtml 이 따로 남긴다)
       .replace(/\r?\n/g, ' ')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<(?:td|th)\b[^>]*>/gi, '').replace(/<\/(?:td|th)\s*>/gi, ' · ')
@@ -2097,7 +2098,37 @@ ${transcript}
   }
   // HTML: 줄바꿈은 <br>(사이트가 그리는 것과 같다), 거른 뒤 <style> 은 문서 전체에 번지므로 뺀다.
   // ```html 울타리 안은 HTML 소스라 줄바꿈이 그냥 빈칸이다.
-  const inlineHtmlMarkup = (html, fenced = false) => safeWidgetHtml(fenced ? String(html) : String(html).replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
+  // 덩어리 속 그림 ![](주소): 티팟은 {{img::주소}} 를 HTML 안에 써도 그 자리에 그림을 그린다(발췌기는 본문을 읽을 때 ![](주소) 로 바꿔 둔다).
+  // 태그 밖 글에서만 찾고(속성 · <style> · <code> · <pre> · <textarea> 안은 그대로), 앞뒤 빈 줄은 그림이 한 줄을 차지하니 먹는다.
+  // http(s) 가 아닌 주소는 글자 그대로 둔다.
+  const HTML_MD_IMAGE = /(?:[ \t]*\r?\n){0,2}[ \t]*!\[([^\]\r\n]*)\]\((<[^>\r\n]+>|[^\s<>()]+(?:\([^()\r\n]*\)[^\s<>()]*)*)\)[ \t]*(?:\r?\n[ \t]*){0,2}/g;
+  const HTML_RAW_TEXT = /^<(style|code|pre|textarea|script)\b/i;
+  function forHtmlText(html, edit) {
+    let raw = '';
+    html = String(html ?? '');
+    if (!html.includes('![')) return html;
+    return html.split(/(<[^<>]*>)/).map((piece, i) => {
+      if (i % 2) {
+        const open = HTML_RAW_TEXT.exec(piece);
+        if (open && !raw) raw = open[1].toLowerCase();
+        else if (raw && new RegExp('^</' + raw + '\\s*>', 'i').test(piece)) raw = '';
+        return piece;
+      }
+      return raw || !piece.includes('![') ? piece : edit(piece);
+    }).join('');
+  }
+  const htmlMarkdownImages = html => forHtmlText(html, text => text.replace(HTML_MD_IMAGE, (all, alt, target) =>
+    transcriptImage(target.replace(/^<|>$/g, ''), alt) || all));
+  // MD · TXT: 덩어리를 빼면 그 속 그림도 사라지니 주소만 따로 모은다.
+  const htmlMarkdownImageList = html => {
+    const found = [];
+    forHtmlText(html, text => { for (const m of text.matchAll(HTML_MD_IMAGE)) if (imageDestination(m[2].replace(/^<|>$/g, ''))) found.push('![](' + m[2].replace(/^<|>$/g, '') + ')'); return text; });
+    return found;
+  };
+  const inlineHtmlMarkup = (html, fenced = false) => {
+    const pictured = htmlMarkdownImages(html);
+    return safeWidgetHtml(fenced ? pictured : pictured.replace(/\r?\n/g, '<br>')).replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
+  };
   // @@TEXT_END
 
   // 크랙 · 플레이툰 · 티팟 · 케이브덕 · 로판AI는 수집 · 말풍선 · 버튼 자리만 다르고 나머지(범위 · 복구 · 저장 형식)는 같다.

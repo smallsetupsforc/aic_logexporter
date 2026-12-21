@@ -613,6 +613,19 @@ async function teapot() {
   assert.ok(!/<div|HQ|검사실/.test(cardMd) && /^\*지문 하나\.\*$/m.test(cardMd), cardMd);
   assert.ok(!/<div|HQ/.test(api.serialize([{ role: 'AI', body: inlineBody }], 'txt', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot' })));
   assert.match(api.serialize([{ role: 'AI', body: inlineBody }], 'html', '등대', null, {}, allRepairs, '', 'ko'), /&lt;div style=/, '크랙(사이트 없음)은 예전처럼 글자로');
+  // 카드 속 그림: 티팟은 HTML 덩어리 안의 {{img::주소}} 도 그림으로 그린다. 글자 ![](…) 로 찍히면 안 된다(1.12.10).
+  const cardPic = 'https://firebasestorage.googleapis.com/v0/b/chat-ai-7a275.firebasestorage.app/o/users%2Fx%2Fcharacter_images%2Fa.webp?alt=media&token=t';
+  const picBody = api.teapotBody('<div style="padding:1rem">\n<b>보고서</b>\n일시: 10월 18일\n{{img::' + cardPic + '}}\n장소: 성동구\n<code>![](https://x.test/a.png)</code>\n<a title="![](https://x.test/b.png)">링크</a>\n![](javascript:alert(1))\n</div>\n*지문.*');
+  const picHtml = api.serialize([{ role: 'AI', body: picBody }], 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot' });
+  const picCard = /<div class="widget widget-inline">([\s\S]*?)<\/div><\/div>/.exec(picHtml)[1];
+  assert.ok(picCard.includes('일시: 10월 18일<img src="' + cardPic.replace(/&/g, '&amp;') + '" alt=""'), picCard);
+  assert.match(picCard, /referrerpolicy="no-referrer">장소: 성동구<br>/, '그림 앞뒤 빈 줄은 먹는다');
+  assert.ok(!/!\[\]\(https:\/\/firebase/.test(picCard), '주소가 글자로 찍히지 않는다');
+  assert.ok(picCard.includes('<code>![](https://x.test/a.png)</code>') && picCard.includes('title="![](https://x.test/b.png)"'), '코드 · 속성 안은 그대로');
+  assert.ok(picCard.includes('![](javascript:alert(1))') && !/src="javascript/i.test(picCard), 'http(s) 가 아니면 글자 그대로');
+  const picMd = api.serialize([{ role: 'AI', body: picBody }], 'md', '등대', null, {}, allRepairs, '', 'ko', { site: 'teapot' });
+  assert.ok(picMd.includes('\n\n![](' + cardPic + ')\n\n'), 'MD 는 카드를 빼도 그림은 남긴다\n' + picMd);
+  assert.equal(api.htmlText('<div><b>보고서</b><br>일시\n![](' + cardPic + ')\n장소</div>'), '보고서\n일시 장소', 'MD 접힌 칸 글에 그림 주소를 안 넣는다');
   // 저장할 때 미리 그린 그림이 있으면 값 표 대신 그것(오프라인에서도 보임). 다른 realm 의 Map 이어도 된다.
   const drawn = api.serialize(pair, 'html', '등대', null, {}, allRepairs, '도하', 'ko', { site: 'teapot', jsx: { ...jsx, rendered: new Map([[widget.tag, '<div style="color:red">그린 위젯</div>']]) } });
   assert.match(drawn, /srcdoc="&lt;!doctype html&gt;&lt;body&gt;&lt;div style=&quot;color:red&quot;&gt;그린 위젯&lt;\/div&gt;&lt;\/body&gt;"/);
