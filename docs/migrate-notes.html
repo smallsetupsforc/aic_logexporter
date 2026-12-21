@@ -83,7 +83,7 @@ const DROP = new RegExp('^(?:' + [
   'narration_dialogue_breaks_added', 'dialogue_names_bolded', 'pc_name', 'ai_turns', 'user_turns', 'ai_split_[a-z_]+', 'plain_[a-z_]+',
 ].join('|') + ')$');
 const CLASS = { 'cracksafe-reader': 'wih-reader' };
-const mapClass = name => CLASS[name] || name.replace(/^cs-site-/, 'wih-site-');
+const mapClass = name => Object.hasOwn(CLASS, name) ? CLASS[name] : name.replace(/^cs-site-/, 'wih-site-');
 const READER_CLASS = /^(?:cracksafe-reader|wih-reader|cs-site-[a-z]+|wih-site-[a-z]+)$/;
 // 옛 파일 이름: 제목_방ID끝6자_구간_2026-12-12T12-03-04-393Z.md (구간에는 _ 가 없다). 시각은 UTC.
 const OLD_NAME = /^(.+)_([^_]{1,6})_([^_]+)_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?: \(\d+\))?\.md$/;
@@ -202,11 +202,15 @@ async function plan(notes, { rename = false, clearAll = false } = {}, exists) {
   const taken = new Set(), changes = [];
   for (const { path, text } of notes) {
     const fixed = migrateText(text, { clearAll });
-    const front = fixed === null ? splitFront(text.replace(/\r\n/g, '\n')) : null;
-    const byKey = front ? new Map(front.entries.filter(e => e.key).map(e => [e.key, e])) : null;
-    const reader = fixed !== null || (!!byKey && isReader(byKey, classesOf(byKey.get('cssclasses'))));
     const name = path.slice(path.lastIndexOf('/') + 1);
-    const target = rename && reader ? newName(name) : null;
+    const candidate = rename ? newName(name) : null;
+    let reader = fixed !== null;
+    if (!reader && candidate) {
+      const front = splitFront(text.replace(/\r\n/g, '\n'));
+      const byKey = front ? new Map(front.entries.filter(e => e.key).map(e => [e.key, e])) : null;
+      reader = !!byKey && isReader(byKey, classesOf(byKey.get('cssclasses')));
+    }
+    const target = reader ? candidate : null;
     const to = target ? join(dirOf(path), await freeName(dirOf(path), target, taken, exists)) : null;
     if (fixed !== null || to) changes.push({ path, text: fixed, to, original: text });
   }
@@ -241,8 +245,13 @@ async function readAt(root, p) {
 async function writeFile(root, p, text) {
   const file = await (await dirAt(root, dirOf(p), true)).getFileHandle(baseOf(p), { create: true });
   const w = await file.createWritable();
-  await w.write(text);
-  await w.close();
+  try {
+    await w.write(text);
+    await w.close();
+  } catch (e) {
+    try { await w.abort(); } catch {}
+    throw e;
+  }
 }
 // 미리 본 뒤에 달라졌는지: 노트 글이 바뀌었거나 없어졌으면, 새 이름 자리에 이미 무언가 있으면 그 노트는 어긋남.
 async function staleFs(root, { path, to, original }) {
@@ -290,11 +299,11 @@ const conflictText = list => list.slice(0, 5).map(c => `${c.path}(${WHY[c.why]})
 
 // ── 그 밖의 브라우저: 고친 노트를 zip 으로 (압축 없이 담기, UTF-8 이름) ──
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const crc32 = bytes => { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 function zip(files) {
   const enc = new TextEncoder(), parts = [], central = [];
   const now = new Date(), time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
-  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const date = (Math.max(0, now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
   let offset = 0;
   for (const { name, text } of files) {
     const nameBytes = enc.encode(name), data = enc.encode(text), crc = crc32(data);
@@ -324,30 +333,38 @@ function download(blob, name) {
 const options = () => ({ rename: $('rename').checked, clearAll: $('clearAll').checked });
 function show(changes) {
   const list = $('list'); list.textContent = '';
+  const frag = document.createDocumentFragment();
   for (const { path, text, to } of changes) {
     const li = document.createElement('li');
     if (text !== null) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '속성 정리'; li.append(t); }
     li.append(path);
     if (to) { const s = document.createElement('span'); s.className = 'to'; s.textContent = '  → ' + to.slice(to.lastIndexOf('/') + 1); li.append(s); }
-    list.append(li);
+    frag.append(li);
   }
+  list.append(frag);
   $('applyBox').classList.toggle('hidden', !changes.length);
   $('apply').disabled = !changes.length;
   status(changes.length ? `${changes.length}개 노트가 바뀔 예정이에요. 아직 아무것도 안 고쳤어요.` : '고칠 노트가 없어요.');
 }
+let refreshTicket = 0;
 async function refresh() {
   if (!current) return;
+  const ticket = ++refreshTicket;
+  const snapshot = current;
   status('노트를 읽는 중…');
   try {
-    if (current.kind === 'fs') {
+    let changes;
+    if (snapshot.kind === 'fs') {
       const notes = [];
-      for await (const { path, handle } of walk(current.root)) notes.push({ path, text: await (await handle.getFile()).text() });
-      current.changes = await plan(notes, options(), p => fsExists(current.root, p));
+      for await (const { path, handle } of walk(snapshot.root)) notes.push({ path, text: await (await handle.getFile()).text() });
+      changes = await plan(notes, options(), p => fsExists(snapshot.root, p));
     } else {
-      current.changes = await plan(current.notes, options(), async p => current.paths.has(p));
+      changes = await plan(snapshot.notes, options(), async p => snapshot.paths.has(p));
     }
-    show(current.changes);
-  } catch (e) { status('노트를 읽지 못했어요: ' + (e && e.message || e), true); }
+    if (ticket !== refreshTicket || snapshot !== current) return;
+    current.changes = changes;
+    show(changes);
+  } catch (e) { if (ticket === refreshTicket) status('노트를 읽지 못했어요: ' + (e && e.message || e), true); }
 }
 
 $('modeNote').textContent = canWrite
